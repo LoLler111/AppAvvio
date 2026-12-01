@@ -1,14 +1,10 @@
 ## Novità
-- La sequenza è al centro: icone delle app, ordine numerato, attese leggibili e dettagli tecnici separati.
-- Aggiunta facilitata con ricerca tra i collegamenti del menu Start e scelta manuale dei file.
-- Modifica guidata delle attese, con opzioni avanzate per percorso, argomenti e cartella di lavoro.
-- Salvataggio automatico di aggiunte, modifiche, pause e riordini.
-- Pagina Avvio di Windows con ricerca e voci di sistema nascoste inizialmente.
-- Azioni esplicite per togliere un’app dalla sequenza o ripristinarne l’avvio Windows.
-- Ricerca degli avvii in background e messaggi che rimangono leggibili.
-- Conto alla rovescia durante le attese e comandi disabilitati quando non utilizzabili.
-- Avvio discreto nell’area di notifica, con riapertura dell’istanza già attiva e avvisi in caso di errore.
-- Layout compatto, testi più chiari e aggiornamenti in una pagina dedicata.
+- All’accesso AppAvvio parte subito tramite Utilità di pianificazione, senza attendere il ritardo con cui Windows apre le altre app di avvio. Le registrazioni esistenti vengono convertite automaticamente.
+- Le app della sequenza vengono aperte prima del controllo degli avvii di Windows, che ora segue a fine sequenza o dopo un minuto.
+- Avviso dedicato quando un’app (per esempio Discord) si riaggiunge da sola all’avvio di Windows, con le indicazioni per disattivarlo.
+- Le app aperte da AppAvvio mantengono la priorità normale.
+- Avvio di AppAvvio più rapido grazie alla compilazione anticipata.
+- La disinstallazione rimuove anche l’avvio automatico di AppAvvio.
 
 ## Compatibilità
-Le impostazioni precedenti vengono conservate. Gli avvii di sistema non compatibili restano consultabili. I collegamenti del menu Start non includono necessariamente tutte le app installate; resta disponibile la scelta manuale di un file.
+Le impostazioni precedenti vengono conservate. Se l’attività pianificata non può essere creata, AppAvvio continua a usare l’avvio dal registro.

@@ -36,6 +36,7 @@ public static class ScheduledStartup
                 try
                 {
                     if (!(bool)task.Enabled && !includeDisabled) continue;
+                    if (string.Equals((string)task.Path, OwnTaskPath, StringComparison.OrdinalIgnoreCase)) continue;
                     var entry = Parse((string)task.Name, (string)task.Path, (string)task.Xml, WindowsIdentity.GetCurrent().User!.Value);
                     if (entry != null) { entry.IsEnabled = (bool)task.Enabled; entries.Add(entry); }
                 }
@@ -112,6 +113,98 @@ public static class ScheduledStartup
             if (!SameDefinition(entry.TaskXml, (string)((dynamic)task).Xml)) throw new IOException("L’attività è stata modificata: non è stata sovrascritta. Controllala in Utilità di pianificazione.");
             ((dynamic)task).Enabled = enabled;
         }
+        finally { Release(task); Release(folder); Release(service); }
+    }
+
+    // AppAvvio's own logon task. Task names are machine-wide, so the user's SID keeps them separate.
+    private static readonly Lazy<string> CurrentSid = new(() => WindowsIdentity.GetCurrent().User!.Value);
+    public static string OwnTaskName => "AppAvvio-" + CurrentSid.Value;
+    public static string OwnTaskPath => "\\" + OwnTaskName;
+
+    public static string BuildOwnTaskXml(string executable, string arguments, string sid)
+    {
+        XElement E(string name, params object[] content) => new(Ns + name, content);
+        return new XDocument(E("Task", new XAttribute("version", "1.2"),
+            E("RegistrationInfo", E("Description", "Avvia la sequenza di AppAvvio appena accedi a Windows.")),
+            E("Triggers", E("LogonTrigger", E("Enabled", "true"), E("UserId", sid))),
+            E("Principals", E("Principal", new XAttribute("id", "Author"), E("UserId", sid), E("LogonType", "InteractiveToken"), E("RunLevel", "LeastPrivilege"))),
+            E("Settings",
+                E("MultipleInstancesPolicy", "IgnoreNew"),
+                E("DisallowStartIfOnBatteries", "false"),
+                E("StopIfGoingOnBatteries", "false"),
+                E("AllowHardTerminate", "true"),
+                E("StartWhenAvailable", "false"),
+                E("RunOnlyIfNetworkAvailable", "false"),
+                E("AllowStartOnDemand", "true"),
+                E("Enabled", "true"),
+                E("Hidden", "false"),
+                E("RunOnlyIfIdle", "false"),
+                E("ExecutionTimeLimit", "PT0S"),
+                // The default task priority (7) is below normal and would be inherited by every launched app.
+                E("Priority", "4")),
+            E("Actions", new XAttribute("Context", "Author"),
+                E("Exec", E("Command", executable), E("Arguments", arguments), E("WorkingDirectory", Path.GetDirectoryName(executable) ?? ""))))).ToString();
+    }
+
+    /// <summary>True when the logon task exists and is enabled (a task disabled by the user does not start AppAvvio).</summary>
+    public static bool OwnTaskExists() => WithOwnTask(task => task != null && (bool)((dynamic)task).Enabled);
+
+    public static bool OwnTaskMatches(string executable, string arguments) => WithOwnTask(task =>
+        task != null && (bool)((dynamic)task).Enabled && SameOwnTask((string)((dynamic)task).Xml, executable, arguments));
+
+    public static bool SameOwnTask(string xml, string executable, string arguments)
+    {
+        var root = XDocument.Parse(xml).Root;
+        var exec = root?.Element(Ns + "Actions")?.Element(Ns + "Exec");
+        return string.Equals(((string?)exec?.Element(Ns + "Command"))?.Trim('"'), executable, StringComparison.OrdinalIgnoreCase)
+            && ((string?)exec?.Element(Ns + "Arguments") ?? "") == arguments
+            && (string?)root?.Element(Ns + "Settings")?.Element(Ns + "Priority") == "4";
+    }
+    private static bool NotFound(Exception ex) => ex.HResult == unchecked((int)0x80070002) || ex.InnerException?.HResult == unchecked((int)0x80070002);
+
+    public static void RegisterOwnTask(string executable, string arguments)
+    {
+        var sid = CurrentSid.Value;
+        dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!)!;
+        object? folder = null;
+        object? task = null;
+        try
+        {
+            service.Connect();
+            folder = service.GetFolder("\\");
+            task = ((dynamic)folder).RegisterTask(OwnTaskName, BuildOwnTaskXml(executable, arguments, sid), 6, sid, null, 3); // Create or update, interactive token.
+        }
+        finally { Release(task); Release(folder); Release(service); }
+    }
+
+    public static void DeleteOwnTask()
+    {
+        dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!)!;
+        object? folder = null;
+        try
+        {
+            service.Connect();
+            folder = service.GetFolder("\\");
+            try { ((dynamic)folder).DeleteTask(OwnTaskName, 0); }
+            catch (Exception ex) when (NotFound(ex)) { }
+        }
+        finally { Release(folder); Release(service); }
+    }
+
+    private static bool WithOwnTask(Func<object?, bool> check)
+    {
+        dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!)!;
+        object? folder = null;
+        object? task = null;
+        try
+        {
+            service.Connect();
+            folder = service.GetFolder("\\");
+            try { task = ((dynamic)folder).GetTask(OwnTaskName); }
+            catch (Exception ex) when (NotFound(ex)) { return check(null); }
+            return check(task);
+        }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidCastException) { return false; }
         finally { Release(task); Release(folder); Release(service); }
     }
 }

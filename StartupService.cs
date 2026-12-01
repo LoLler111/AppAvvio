@@ -7,16 +7,54 @@ namespace AppAvvio;
 public static class StartupService
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    public static bool IsRegistered()
+
+    // A logon task starts as soon as the user signs in. Run-key entries are instead launched by
+    // Explorer after its startup delay, together with every other startup app, so the sequence
+    // (and the apps at its top, e.g. Discord) would begin only after the others.
+    public static bool IsRegistered() => RunValueExists() || ScheduledStartup.OwnTaskExists();
+
+    /// <summary>Returns true when AppAvvio uses the logon task, false when it fell back to the Run key.</summary>
+    public static bool Register(bool enabled)
+    {
+        if (!enabled)
+        {
+            DeleteRunValue();
+            ScheduledStartup.DeleteOwnTask();
+            return false;
+        }
+        var path = Environment.ProcessPath!;
+        try
+        {
+            ScheduledStartup.RegisterOwnTask(path, "--startup");
+            DeleteRunValue();
+            return true;
+        }
+        catch (Exception)
+        {
+            // Task Scheduler not available or not allowed: keep the classic registration.
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            key.SetValue("AppAvvio", $"\"{path}\" --startup");
+            return false;
+        }
+    }
+
+    /// <summary>Moves an existing registration to the logon task and refreshes its path, writing only when needed.</summary>
+    public static void EnsureRegistered()
+    {
+        if (!IsRegistered()) return;
+        if (!RunValueExists() && ScheduledStartup.OwnTaskMatches(Environment.ProcessPath!, "--startup")) return;
+        Register(true);
+    }
+
+    private static bool RunValueExists()
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
         return key?.GetValue("AppAvvio") is string;
     }
-    public static void Register(bool enabled)
+    private static void DeleteRunValue()
     {
-        using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (enabled) key.SetValue("AppAvvio", $"\"{Environment.ProcessPath}\" --startup");
-        else key.DeleteValue("AppAvvio", false);
+        using var key = Registry.CurrentUser.OpenSubKey(RunKey, true);
+        key?.DeleteValue("AppAvvio", false);
     }
     public static List<string> FindConflicts(IEnumerable<LaunchItem> items)
     {
