@@ -7,7 +7,9 @@ public partial class App : Application
     [STAThread]
     public static void Main()
     {
-        Velopack.VelopackApp.Build().Run();
+        Velopack.VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => { try { StartupService.Register(false); } catch { } })
+            .Run();
         var app = new App();
         app.InitializeComponent();
         app.Run();
@@ -31,7 +33,9 @@ public partial class App : Application
             return;
         }
         activation = new EventWaitHandle(false, EventResetMode.AutoReset, key + "-activate");
-        if (StartupService.IsRegistered()) StartupService.Register(true);
+        // Moves older Run-key registrations to the logon task and refreshes the path after updates,
+        // off the UI thread so it never delays the sequence.
+        _ = Task.Run(() => { try { StartupService.EnsureRegistered(); } catch { } });
         var window = new MainWindow();
         MainWindow = window;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
@@ -61,8 +65,8 @@ public partial class App : Application
         catch { tray?.Dispose(); tray = null; } // Always keep an accessible window if the tray is unavailable.
         if (e.Args.Contains("--startup"))
         {
+            window.StartAtLogin(); // Before Show, so the window does not start its own scan first.
             if (!window.QuietStartup || tray == null) window.Show();
-            window.StartAtLogin();
         }
         else window.Show();
     }

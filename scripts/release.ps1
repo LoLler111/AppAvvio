@@ -1,8 +1,8 @@
-param([string]$Version = '0.6.0')
+param([string]$Version = '0.6.1')
 $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Versione non valida' }
 Set-Location (Split-Path $PSScriptRoot -Parent)
-dotnet publish AppAvvio.csproj -c Release -r win-x64 --self-contained true -p:Version=$Version -o artifacts/publish
+dotnet publish AppAvvio.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:Version=$Version -o artifacts/publish
 if ($LASTEXITCODE -ne 0) { throw 'Publish fallita' }
 if (-not (Test-Path artifacts/tools/vpk.exe)) {
     dotnet tool install vpk --tool-path artifacts/tools --version 1.2.161

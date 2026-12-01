@@ -88,6 +88,11 @@ Check(ScheduledStartup.Parse("Test", @"\Test", taskXml.Replace("LogonTrigger", "
 Check(!ScheduledStartup.Parse("Test", @"\Microsoft\Test", taskXml, fixtureSid)!.CanManage, "Attività di Windows solo consultabili");
 Check(ScheduledStartup.SameDefinition(taskXml, taskXml.Replace("<Enabled>true</Enabled></Settings>", "<Enabled>false</Enabled></Settings>")), "Il confronto XML consente il ripristino di una attività disabilitata");
 Check(!ScheduledStartup.SameDefinition(taskXml, taskXml.Replace("test.txt", "changed.txt")), "Una attività aggiornata non viene sovrascritta");
+var ownTaskXml = ScheduledStartup.BuildOwnTaskXml(@"C:\Users\Test\AppData\Local\AppAvvio\current\AppAvvio.exe", "--startup", fixtureSid);
+Check(ScheduledStartup.SameOwnTask(ownTaskXml, @"C:\Users\Test\AppData\Local\AppAvvio\current\AppAvvio.exe", "--startup"), "L’attività di accesso di AppAvvio punta all’eseguibile con --startup");
+Check(!ScheduledStartup.SameOwnTask(ownTaskXml, @"C:\Altro\AppAvvio.exe", "--startup"), "Un percorso cambiato dopo lo spostamento viene riscritto");
+Check(!ScheduledStartup.SameOwnTask(ownTaskXml.Replace("<Priority>4</Priority>", "<Priority>7</Priority>"), @"C:\Users\Test\AppData\Local\AppAvvio\current\AppAvvio.exe", "--startup"), "La priorità ridotta predefinita non viene ereditata dalle app avviate");
+Check(ownTaskXml.Contains("<LogonTrigger>") && !ownTaskXml.Contains("<Delay>") && ownTaskXml.Contains("<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>"), "L’attività parte all’accesso senza ritardo né limite di durata");
 var registryEntry = new StartupEntry { Name = "32bit", Source = "Registro utente", RegistryViewId = 512 };
 Check(registryEntry.Description.Contains("32 bit"), "Origine registro 32 bit visibile");
 
@@ -165,6 +170,19 @@ if (args.Contains("--scheduler-integration"))
         try { folder.DeleteTask("Test", 0); }
         finally { rootFolder.DeleteFolder(folderName, 0); }
     }
+}
+
+if (args.Contains("--scheduler-integration") && !ScheduledStartup.OwnTaskExists())
+{
+    // Only when AppAvvio is not already registered for this user, so a real registration is never removed.
+    try
+    {
+        ScheduledStartup.RegisterOwnTask(@"C:\missing-appavvio-test\AppAvvio.exe", "--startup");
+        Check(ScheduledStartup.OwnTaskMatches(@"C:\missing-appavvio-test\AppAvvio.exe", "--startup"), "Registrazione reale dell’attività di accesso per l’utente corrente");
+        Check(!StartupCatalog.Read().Any(x => x.Location == ScheduledStartup.OwnTaskPath), "L’attività di AppAvvio non compare tra gli avvii da gestire");
+    }
+    finally { ScheduledStartup.DeleteOwnTask(); }
+    Check(!ScheduledStartup.OwnTaskExists(), "Rimozione reale dell’attività di accesso");
 }
 
 if (args.Contains("--render"))

@@ -10,6 +10,10 @@ App desktop per Windows in C# / .NET 10 / WPF.
 4. Attiva **Apri la mia sequenza quando accedo a Windows**. Da **Opzioni** puoi scegliere se mostrare la finestra all’accesso.
 5. Usa **Avvia adesso** per provare. **Interrompi** ferma le attese e gli avvii successivi; le app già aperte rimangono aperte.
 
+All’accesso AppAvvio parte tramite un’attività di Utilità di pianificazione dell’utente, quindi subito e non dopo il ritardo con cui Windows apre le altre app di avvio. Le app vengono aperte prima della verifica degli avvii di Windows, che segue a fine sequenza (o dopo un minuto). Se l’attività non può essere creata, AppAvvio usa la voce di registro Run come in precedenza. Le registrazioni esistenti vengono convertite al primo avvio della nuova versione.
+
+Alcune app, come Discord, si riaggiungono all’avvio di Windows quando è attiva la loro opzione di apertura automatica: in quel caso Windows le apre da solo, tardi e fuori dalla sequenza. AppAvvio lo segnala dopo l’accesso; occorre disattivare l’opzione nell’app (Discord: Impostazioni → Impostazioni di Windows → Apri Discord) e poi usare **Disattiva avvio**. Per un’app da avere subito, mettila in cima alla sequenza con attesa **Subito**.
+
 Le modifiche vengono salvate automaticamente. L’interruttore di una riga mette in pausa quell’app. Percorso, opzioni di avvio e cartella di lavoro si trovano in **Modifica → Dettagli avanzati**.
 
 ## Avvio di Windows
@@ -46,7 +50,7 @@ I pacchetti non hanno una firma Authenticode; Velopack gestisce la verifica di i
 - Test: `dotnet run --project tests/AppAvvio.Tests.csproj -c Release`.
 - Test e anteprime WPF: aggiungere `-- --render`. Le immagini sono in `artifacts/screenshots`; le anteprime usano dati di prova senza salvare impostazioni personali.
 - Integrazione Task Scheduler: aggiungere `-- --scheduler-integration`. Crea e rimuove un’attività temporanea, senza eseguirne il comando.
-- Pacchetto locale: `./scripts/release.ps1 -Version 0.6.0`.
+- Pacchetto locale: `./scripts/release.ps1 -Version 0.6.1`.
 - Pubblicazione: aggiornare versione e note, quindi pubblicare il tag `vX.Y.Z`. Il workflow crea installer e feed. Conservare feed e pacchetti nupkg nelle release.
 
 Verifiche manuali per una versione installata: aggiunta e riapertura, salvataggio in caso di errore del disco, avvio al login con e senza finestra, riapertura dall’icona e dal menu Start, interruzione durante l’attesa, aggiornamento e riavvio, ridimensionamento e navigazione da tastiera.

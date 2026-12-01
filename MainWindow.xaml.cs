@@ -18,7 +18,7 @@ public partial class MainWindow : Window
     private readonly bool previewMode;
     private List<StartupEntry> snapshot = [];
     private List<StartupEntry> allWindowsItems = [];
-    private bool scanPartial = true, scanning, scanCompleted, loadFailed, saveFailed, updateBusy, closing;
+    private bool scanPartial = true, scanning, scanCompleted, loadFailed, saveFailed, updateBusy, closing, loginStart;
     private CancellationTokenSource? running;
     private UpdateInfo? availableUpdate;
     private Point dragOrigin;
@@ -55,7 +55,7 @@ public partial class MainWindow : Window
         }
         items.CollectionChanged += (_, _) => UpdateControls();
         UpdateControls();
-        if (!preview) Loaded += async (_, _) => { if (!scanCompleted) await RefreshCatalogAsync(); };
+        if (!preview) Loaded += async (_, _) => { if (!scanCompleted && !loginStart) await RefreshCatalogAsync(); };
         Closing += OnClosing;
     }
 
@@ -257,7 +257,8 @@ public partial class MainWindow : Window
     {
         foreach (var item in items) item.Health = SequenceAudit.Check(item, snapshot, scanPartial);
         var count = items.Count(x => x.Enabled && x.Health != "Configurazione OK");
-        SequenceHealthText.Text = count == 0 ? "" : $"{count} app da controllare. Seleziona un’app e premi Modifica per i dettagli.";
+        var returned = ReturnedToWindows();
+        SequenceHealthText.Text = count == 0 ? "" : returned.Length > 0 ? returned : $"{count} app da controllare. Seleziona un’app e premi Modifica per i dettagli.";
         SequenceHealthText.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateControls();
     }
@@ -384,17 +385,38 @@ public partial class MainWindow : Window
         try
         {
             if (!SaveConfiguration()) { LoginCheck.IsChecked = StartupService.IsRegistered(); return; }
-            StartupService.Register(LoginCheck.IsChecked == true);
-            StatusText.Text = LoginCheck.IsChecked == true ? "La sequenza partirà al prossimo accesso a Windows." : "Avvio automatico disattivato. Puoi usare Avvia adesso.";
+            var immediate = StartupService.Register(LoginCheck.IsChecked == true);
+            StatusText.Text = LoginCheck.IsChecked != true ? "Avvio automatico disattivato. Puoi usare Avvia adesso."
+                : immediate ? "La sequenza partirà appena accedi a Windows, prima delle altre app di avvio."
+                : "La sequenza partirà al prossimo accesso a Windows, insieme alle altre app di avvio.";
         }
         catch (Exception ex) { StatusText.Text = "Non riesco a cambiare l’avvio automatico. " + ex.Message; LoginCheck.IsChecked = StartupService.IsRegistered(); }
     }
     public async void StartAtLogin()
     {
         if (loadFailed || closing) return;
-        await RefreshCatalogAsync();
+        loginStart = true;
+        // The apps start right away. The check of Windows startup entries (registry, folders and the
+        // whole Task Scheduler) is slow while the PC is still signing in, so it runs afterwards:
+        // at the end of the sequence, or after one minute if the sequence contains long waits.
+        var sequence = RunSequence();
+        await Task.WhenAny(sequence, Task.Delay(TimeSpan.FromMinutes(1)));
         if (closing) return;
-        await RunSequence();
+        await RefreshCatalogAsync();
+        var returned = ReturnedToWindows();
+        if (returned.Length > 0) NotifyProblem?.Invoke(returned);
+        await sequence;
+    }
+
+    // Apps such as Discord re-add their own Windows startup entry when their "open at startup"
+    // option is on. Windows then opens them by itself, late and outside the sequence.
+    private string ReturnedToWindows()
+    {
+        var names = items.Where(x => x.Enabled && x.Health.Contains("Avvio Windows riattivato")).Select(x => x.Name).ToList();
+        return names.Count == 0 ? "" : string.Join(", ", names) + (names.Count == 1 ? " si è riaggiunta" : " si sono riaggiunte")
+            + " all’avvio di Windows e parte da sola, dopo le altre app e fuori dalla sequenza. Disattiva l’avvio automatico nelle impostazioni dell’app"
+            + (names.Any(x => x.Contains("Discord", StringComparison.OrdinalIgnoreCase)) ? " (Discord: Impostazioni → Impostazioni di Windows → Apri Discord)" : "")
+            + ", poi premi Disattiva avvio nella pagina Avvio di Windows.";
     }
     private void OpenStartupSettings(object sender, RoutedEventArgs e)
     {
