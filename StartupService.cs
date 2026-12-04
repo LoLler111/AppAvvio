@@ -12,6 +12,8 @@ public static class StartupService
     // Explorer after its startup delay, together with every other startup app, so the sequence
     // (and the apps at its top, e.g. Discord) would begin only after the others.
     public static bool IsRegistered() => RunValueExists() || ScheduledStartup.OwnTaskExists();
+    /// <summary>How AppAvvio starts at sign-in, for the status panel: "task logon", "registro Run" or "".</summary>
+    public static string Describe() => ScheduledStartup.OwnTaskExists() ? "task logon" : RunValueExists() ? "registro Run" : "";
 
     /// <summary>Returns true when AppAvvio uses the logon task, false when it fell back to the Run key.</summary>
     public static bool Register(bool enabled)
@@ -68,6 +70,8 @@ public static class StartupService
     }
     public static async Task RunAsync(IEnumerable<LaunchItem> items, CancellationToken token)
     {
+        var sequence = Stopwatch.StartNew();
+        foreach (var item in items) item.LaunchOffset = null;
         foreach (var item in items.Where(x => x.Enabled))
         {
             token.ThrowIfCancellationRequested();
@@ -90,7 +94,8 @@ public static class StartupService
                 { item.Status = "Già in esecuzione"; continue; }
                 using var process = Process.Start(new ProcessStartInfo(path, item.Arguments)
                 { UseShellExecute = true, WorkingDirectory = string.IsNullOrWhiteSpace(item.WorkingDirectory) ? System.IO.Path.GetDirectoryName(path)! : Environment.ExpandEnvironmentVariables(item.WorkingDirectory) });
-                item.Status = "Avvio richiesto";
+                item.LaunchOffset = sequence.Elapsed.TotalSeconds;
+                item.Status = $"Avviata · {item.LaunchOffset:0.0} s";
             }
             catch (OperationCanceledException) { item.Status = "Annullato"; throw; }
             catch (Exception ex) { item.Status = "Errore: " + ex.Message; }

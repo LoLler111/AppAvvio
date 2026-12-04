@@ -21,3 +21,14 @@ jobs:
           name: screenshots
           path: artifacts/screenshots
           if-no-files-found: ignore
+      - name: Anteprime nel log
+        if: always()
+        shell: pwsh
+        run: |
+          # Lets reviewers without access to artifact storage read the previews from the job log.
+          Get-ChildItem artifacts/screenshots -Filter *.png -ErrorAction SilentlyContinue | ForEach-Object {
+            $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            Write-Output "BEGIN-PNG $($_.Name)"
+            for ($i = 0; $i -lt $data.Length; $i += 4000) { Write-Output ("PNG " + $data.Substring($i, [Math]::Min(4000, $data.Length - $i))) }
+            Write-Output "END-PNG"
+          }

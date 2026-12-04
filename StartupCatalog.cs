@@ -25,6 +25,28 @@ public sealed class StartupEntry
     [System.Text.Json.Serialization.JsonIgnore] public string RuleLabel { get; set; } = "";
     [System.Text.Json.Serialization.JsonIgnore] public string StateLabel => RuleLabel.Length > 0 ? RuleLabel : EnabledLabel;
     public StartupEntry Copy() => (StartupEntry)MemberwiseClone();
+    /// <summary>Short technical origin, e.g. HKCU\Run · 32 bit, Startup\utente, app Store.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string OriginShort => Source switch
+    {
+        "Registro utente" or "Registro sistema" => (Source == "Registro utente" ? "HKCU\\" : "HKLM\\") + RegistryPath.Split('\\').Last() + (RegistryViewId == 512 ? " · 32 bit" : ""),
+        "Cartella utente" => "Startup\\utente",
+        "Cartella sistema" => "Startup\\comune",
+        "Task Scheduler" => "Task Scheduler",
+        _ => Source == StoreStartup.Source ? "app Store" : Source
+    };
+    [System.Text.Json.Serialization.JsonIgnore] public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
+    /// <summary>The user's choice for this entry ("seq", "off", "win"), set by the window with RuleLabel.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public string Choice { get; set; } = "win";
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsNew { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public string? SeqTag => Choice == "seq" ? "On" : null;
+    [System.Text.Json.Serialization.JsonIgnore] public string? OffTag => Choice == "off" ? "On" : null;
+    [System.Text.Json.Serialization.JsonIgnore] public string? WinTag => Choice == "win" ? "On" : null;
+    [System.Text.Json.Serialization.JsonIgnore] public double RowOpacity => CanManage ? 1 : 0.55;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string RuleColor => !CanManage ? "#7690A3" : IsNew || RuleLabel.Contains("da correggere") ? "#FF8466" : Choice switch { "seq" => "#FDCB38", "off" => "#B3C3D0", _ => "#60A5FA" };
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string RuleLine => !CanManage ? "#1D4059" : IsNew || RuleLabel.Contains("da correggere") ? "#6B3326" : Choice switch { "seq" => "#7A6420", "off" => "#1D4059", _ => "#24456B" };
     public string Description => (IsEnabled ? "Attiva · " : "Disattivata · ") + Source + (Source.StartsWith("Registro") ? (RegistryViewId == 512 ? " · 32 bit" : " · 64 bit") + " · " + RegistryPath.Split('\\').Last() : "") + (CanManage ? "" : " · " + (ManualReason.Length > 0 ? ManualReason : "gestione manuale"));
     public string Details => Location.Length > 0 ? Location + "\n" + Command : RegistryPath + "\n" + Command;
 }
@@ -103,6 +125,14 @@ public static class StartupCatalog
         var split = command.IndexOf(' ');
         return split < 0 ? (command, "") : (command[..split], command[(split + 1)..]);
     }
+    /// <summary>Moves an entry AppAvvio already disabled into the sequence: it stays off in Windows.</summary>
+    public static LaunchItem PrepareFromBackup(StartupEntry entry)
+    {
+        if (entry.Source != "Cartella utente") return Prepare(entry);
+        if (!File.Exists(entry.BackupPath)) throw new FileNotFoundException("Copia del collegamento non trovata: " + entry.BackupPath);
+        return new() { Name = entry.Name, Path = entry.BackupPath, WorkingDirectory = entry.WorkingDirectory, OriginalStartup = entry };
+    }
+
     public static LaunchItem Prepare(StartupEntry entry)
     {
         if (!entry.CanManage) throw new InvalidOperationException("Questa voce riguarda tutti gli utenti: gestiscila dalle impostazioni di Windows.");

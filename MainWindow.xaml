@@ -1,60 +1,195 @@
-<Window x:Class="AppAvvio.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="AppAvvio" Icon="Assets/Branding/appavvio.ico" Width="1180" Height="800" MinWidth="900" MinHeight="620" Background="#F4F7FA" WindowStartupLocation="CenterScreen">
- <Grid Background="#F4F7FA">
-  <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-  <Border Background="#142838"><Grid Margin="16,24"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-   <StackPanel><Border Background="#F4F7FA" CornerRadius="14" Padding="10,14"><Image Source="Assets/Branding/appavvio-logo.png" Stretch="Uniform" AutomationProperties.Name="AppAvvio"/></Border><TextBlock Text="Un inizio più semplice." Foreground="#BDCAD5" Margin="4,12,0,0" FontSize="12"/></StackPanel>
-   <StackPanel Grid.Row="1" Margin="0,32,0,0">
-    <RadioButton x:Name="SequenceNav" Content="La tua sequenza" Style="{StaticResource Navigation}" IsChecked="True" Checked="ShowSequence"/>
-    <RadioButton x:Name="WindowsNav" Content="Avvio di Windows" Style="{StaticResource Navigation}" Checked="ShowWindows"/>
+<Window x:Class="AppAvvio.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="AppAvvio" Icon="Assets/Branding/appavvio.ico" Width="1280" Height="860" MinWidth="900" MinHeight="620" Background="{StaticResource Ground}" WindowStartupLocation="CenterScreen">
+ <Window.Resources>
+  <DataTemplate x:Key="ActivityTemplate"><Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="44"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Time}" Style="{StaticResource MonoText}" Foreground="{StaticResource Subtle}" Margin="0,0,10,0"/><TextBlock Grid.Column="1" Text="{Binding Level}" Style="{StaticResource MonoText}" Foreground="{Binding LevelColor}" FontWeight="SemiBold"/><TextBlock Grid.Column="2" Text="{Binding Message}" Style="{StaticResource MonoText}" Foreground="#B3C3D0" TextWrapping="Wrap"/></Grid></DataTemplate>
+  <Style x:Key="Kpi" TargetType="Border" BasedOn="{StaticResource Card}"><Setter Property="Padding" Value="16,12"/><Setter Property="Margin" Value="0,0,12,0"/></Style>
+  <Style x:Key="KpiValue" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource Mono}"/><Setter Property="FontSize" Value="26"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="Margin" Value="0,0,8,0"/></Style>
+  <Style x:Key="StatusKey" TargetType="TextBlock" BasedOn="{StaticResource MonoText}"><Setter Property="FontSize" Value="11.5"/></Style>
+  <Style x:Key="DetailKey" TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="FontSize" Value="12"/><Setter Property="Margin" Value="0,0,12,8"/></Style>
+  <Style x:Key="DetailValue" TargetType="TextBlock" BasedOn="{StaticResource MonoText}"><Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,0,0,8"/></Style>
+ </Window.Resources>
+ <Grid Background="{StaticResource Ground}">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+  <Border Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0"><Grid Margin="16,20"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <StackPanel>
+    <Border Background="White" CornerRadius="12" Padding="12"><Image Source="Assets/Branding/appavvio-logo.png" Stretch="Uniform" AutomationProperties.Name="AppAvvio"/></Border>
+    <TextBlock x:Name="SidebarVersion" Style="{StaticResource MonoText}" FontSize="11" Margin="4,8,0,0"/>
+   </StackPanel>
+   <StackPanel Grid.Row="1" Margin="0,24,0,0">
+    <RadioButton x:Name="SequenceNav" Content="Sequenza" Style="{StaticResource Navigation}" IsChecked="True" Checked="ShowSequence"/>
+    <RadioButton x:Name="WindowsNav" Style="{StaticResource Navigation}" Checked="ShowWindows" AutomationProperties.Name="Avvio di Windows"><Grid Width="150"><TextBlock Text="Avvio di Windows"/><Border HorizontalAlignment="Right" CornerRadius="9" Background="#12304A" Padding="7,1"><TextBlock x:Name="WindowsBadge" Text="–" Style="{StaticResource MonoText}" FontSize="11" Foreground="#B3C3D0"/></Border></Grid></RadioButton>
+    <RadioButton x:Name="MonitorNav" Style="{StaticResource Navigation}" Checked="ShowMonitor" AutomationProperties.Name="Monitor regole"><Grid Width="150"><TextBlock Text="Monitor regole"/><Border x:Name="MonitorBadgeBox" HorizontalAlignment="Right" CornerRadius="9" Background="#3D2219" Padding="7,1" Visibility="Collapsed"><TextBlock x:Name="MonitorBadge" Style="{StaticResource MonoText}" FontSize="11" Foreground="{StaticResource Coral}"/></Border></Grid></RadioButton>
     <RadioButton x:Name="UpdatesNav" Content="Aggiornamenti" Style="{StaticResource Navigation}" Checked="ShowUpdates"/>
    </StackPanel>
-   <StackPanel Grid.Row="2"><TextBlock Text="Le tue app. I tuoi tempi." Foreground="#BDCAD5" FontSize="12"/><TextBlock x:Name="SidebarVersion" Foreground="#94ADBF" Margin="0,8,0,0" FontSize="12"/></StackPanel>
+   <Border Grid.Row="2" Background="{StaticResource Ground}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,12">
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+     <TextBlock Grid.ColumnSpan="2" Text="STATO SISTEMA" Style="{StaticResource Caption}" Margin="0,0,0,10"/>
+     <TextBlock Grid.Row="1" Text="avvio" Style="{StaticResource StatusKey}" Margin="0,0,12,6"/><TextBlock Grid.Row="1" Grid.Column="1" x:Name="StatusAutostart" Text="…" Style="{StaticResource StatusKey}" HorizontalAlignment="Right"/>
+     <TextBlock Grid.Row="2" Text="regole" Style="{StaticResource StatusKey}" Margin="0,0,12,6"/><TextBlock Grid.Row="2" Grid.Column="1" x:Name="StatusRules" Style="{StaticResource StatusKey}" HorizontalAlignment="Right"/>
+     <TextBlock Grid.Row="3" Text="scansione" Style="{StaticResource StatusKey}" Margin="0,0,12,6"/><TextBlock Grid.Row="3" Grid.Column="1" x:Name="StatusScan" Text="–" Style="{StaticResource StatusKey}" Foreground="{StaticResource Ink}" HorizontalAlignment="Right"/>
+     <TextBlock Grid.Row="4" Text="sequenza" Style="{StaticResource StatusKey}" Margin="0,0,12,0"/><TextBlock Grid.Row="4" Grid.Column="1" x:Name="StatusRun" Text="–" Style="{StaticResource StatusKey}" Foreground="{StaticResource Ink}" HorizontalAlignment="Right"/>
+    </Grid>
+   </Border>
   </Grid></Border>
-  <Grid Grid.Column="1" Margin="24"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-   <Grid x:Name="SequencePage"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <StackPanel Margin="0,0,0,18"><TextBlock Text="Le tue app, nell’ordine giusto." FontSize="28" FontWeight="SemiBold"/><TextBlock Text="Scegli cosa aprire quando accedi a Windows. Al resto pensa AppAvvio." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/></StackPanel>
-    <Border Grid.Row="1" Background="#E8F4F0" CornerRadius="12" Padding="12" Margin="0,0,0,16"><DockPanel>
-     <Button x:Name="StartupOptionsButton" DockPanel.Dock="Right" Content="Opzioni" Click="OpenStartupOptions" Padding="10,6" Margin="12,0,0,0"/>
-     <CheckBox x:Name="LoginCheck" Content="Apri la mia sequenza quando accedo a Windows" Click="ToggleLogin" FontWeight="SemiBold" VerticalAlignment="Center"/>
-     <Popup x:Name="StartupOptions" PlacementTarget="{Binding ElementName=StartupOptionsButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"><Border Style="{StaticResource Card}" Padding="20" Margin="0,6,0,0" Width="380"><StackPanel>
-      <TextBlock Text="Un avvio discreto" FontWeight="SemiBold" FontSize="18" Margin="0,0,0,12"/>
-      <CheckBox x:Name="QuietCheck" Click="ToggleQuiet"><TextBlock Text="All’accesso, non mostrare la finestra" TextWrapping="Wrap"/></CheckBox>
-      <TextBlock Text="AppAvvio resta nell’area di notifica, vicino all’orologio. Puoi riaprirlo da lì o dalla sua icona nel menu Start." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="23,10,0,0"/>
-      <TextBlock Text="Le tue scelte restano valide" FontWeight="SemiBold" FontSize="18" Margin="0,20,0,12"/>
-      <CheckBox x:Name="EnforceCheck" Click="ToggleEnforce" IsChecked="True"><TextBlock Text="A ogni accesso, ridisattiva le app che hanno riattivato da sole il proprio avvio" TextWrapping="Wrap"/></CheckBox>
-      <TextBlock Text="Vale per le app che hai disattivato o messo nella sequenza. Le correzioni sono elencate nella pagina Avvio di Windows." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="23,10,0,0"/>
-      <TextBlock x:Name="SequenceHealthText" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,12,0,0"/>
-     </StackPanel></Border></Popup>
+
+  <Grid Grid.Column="1"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+   <ScrollViewer x:Name="SequencePage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"><StackPanel Margin="28,24,28,12">
+    <TextBlock Text="~/sequenza" Style="{StaticResource PathLabel}"/>
+    <TextBlock Text="Sequenza di avvio" Style="{StaticResource Title}"/>
+    <TextBlock Text="Ordine, attese ed esito dell’ultimo accesso a Windows." Foreground="{StaticResource Muted}" Margin="0,6,0,16" TextWrapping="Wrap"/>
+    <Border Style="{StaticResource CardAlt}" Padding="14,10" Margin="0,0,0,16"><DockPanel>
+     <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center"><Button x:Name="AddButton" Content="＋  Aggiungi app" Click="AddApp"/><Button x:Name="StopButton" Content="Interrompi" Click="Stop" IsEnabled="False"/><Button x:Name="RunButton" Content="▶  Avvia adesso" Style="{StaticResource Primary}" Click="Run" Margin="0"/></WrapPanel>
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <CheckBox x:Name="LoginCheck" Content="All’accesso a Windows" Click="ToggleLogin" FontWeight="SemiBold" AutomationProperties.Name="Apri la mia sequenza quando accedo a Windows"/>
+      <Button x:Name="StartupOptionsButton" Content="Opzioni" Click="OpenStartupOptions" Style="{StaticResource Small}" Margin="14,0,12,0"/>
+     </StackPanel>
     </DockPanel></Border>
-    <Border Grid.Row="2" Style="{StaticResource Card}"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <DockPanel Margin="18"><Button x:Name="AddButton" DockPanel.Dock="Right" Content="＋  Aggiungi app" Style="{StaticResource Primary}" Click="AddApp" Margin="12,0,0,0"/><StackPanel><TextBlock Text="La tua sequenza" FontSize="19" FontWeight="SemiBold"/><TextBlock x:Name="SequenceSummary" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0"/></StackPanel></DockPanel>
+    <Popup x:Name="StartupOptions" PlacementTarget="{Binding ElementName=StartupOptionsButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"><Border Style="{StaticResource Card}" Padding="20" Margin="0,6,0,0" Width="380"><StackPanel>
+     <TextBlock Text="Avvio discreto" FontWeight="SemiBold" FontSize="17" Margin="0,0,0,12"/>
+     <CheckBox x:Name="QuietCheck" Click="ToggleQuiet"><TextBlock Text="All’accesso, non mostrare la finestra" TextWrapping="Wrap"/></CheckBox>
+     <TextBlock Text="AppAvvio resta nell’area di notifica, vicino all’orologio. Puoi riaprirlo da lì o dal menu Start." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="50,8,0,0" FontSize="12"/>
+     <TextBlock x:Name="SequenceHealthText" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,14,0,0" Foreground="{StaticResource Coral}"/>
+    </StackPanel></Border></Popup>
+
+    <UniformGrid x:Name="KpiGrid" Columns="4" Margin="0,0,-12,16">
+     <Border Style="{StaticResource Kpi}"><StackPanel><TextBlock Text="APP DI AVVIO" Style="{StaticResource Caption}"/><StackPanel Orientation="Horizontal" Margin="0,6,0,0"><TextBlock x:Name="KpiStartup" Text="–" Style="{StaticResource KpiValue}"/><TextBlock Text="rilevate" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Bottom" Margin="0,0,0,5"/></StackPanel></StackPanel></Border>
+     <Border Style="{StaticResource Kpi}"><StackPanel><TextBlock Text="IN SEQUENZA" Style="{StaticResource Caption}"/><StackPanel Orientation="Horizontal" Margin="0,6,0,0"><TextBlock x:Name="KpiSequence" Text="–" Style="{StaticResource KpiValue}" Foreground="{StaticResource Accent}"/><TextBlock Text="attive" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Bottom" Margin="0,0,0,5"/></StackPanel></StackPanel></Border>
+     <Border Style="{StaticResource Kpi}"><StackPanel><TextBlock Text="DISATTIVATE" Style="{StaticResource Caption}"/><StackPanel Orientation="Horizontal" Margin="0,6,0,0"><TextBlock x:Name="KpiDisabled" Text="–" Style="{StaticResource KpiValue}"/><TextBlock Text="da AppAvvio" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Bottom" Margin="0,0,0,5"/></StackPanel></StackPanel></Border>
+     <Border Style="{StaticResource Kpi}"><StackPanel><TextBlock Text="CORREZIONI" Style="{StaticResource Caption}"/><StackPanel Orientation="Horizontal" Margin="0,6,0,0"><TextBlock x:Name="KpiCorrections" Text="–" Style="{StaticResource KpiValue}" Foreground="{StaticResource Coral}"/><TextBlock Text="ultimi 7 giorni" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Bottom" Margin="0,0,0,5"/></StackPanel></StackPanel></Border>
+    </UniformGrid>
+
+    <Border Style="{StaticResource Card}" Padding="20,16,20,14" Margin="0,0,0,16"><StackPanel>
+     <DockPanel Margin="0,0,0,10"><TextBlock x:Name="TimelineSummary" DockPanel.Dock="Right" Style="{StaticResource MonoText}" TextWrapping="Wrap" TextAlignment="Right" Margin="12,0,0,0"/><TextBlock Text="Ultima sequenza" FontWeight="SemiBold"/></DockPanel>
+     <Grid x:Name="TimelineHost" Height="62" Margin="0,4,0,0">
+      <Border Height="2" VerticalAlignment="Top" Margin="0,37,0,0" Background="{StaticResource Line}"/>
+      <Border x:Name="TimelineProgress" Height="2" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,37,0,0" Width="0" Background="{StaticResource Accent}"/>
+      <Canvas x:Name="TimelineCanvas"/>
+      <TextBlock x:Name="TimelineEmpty" Text="Nessuna sequenza eseguita finora. Premi Avvia adesso per provarla." Foreground="{StaticResource Muted}" VerticalAlignment="Center" Background="{StaticResource Panel}" Padding="0,0,12,0" HorizontalAlignment="Left"/>
+     </Grid>
+     <Grid Margin="0,2,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <TextBlock x:Name="Axis0" Style="{StaticResource MonoText}" FontSize="11" Foreground="{StaticResource Subtle}"/><TextBlock x:Name="Axis1" Grid.Column="1" Style="{StaticResource MonoText}" FontSize="11" Foreground="{StaticResource Subtle}" TextAlignment="Center"/><TextBlock x:Name="Axis2" Grid.Column="2" Style="{StaticResource MonoText}" FontSize="11" Foreground="{StaticResource Subtle}" TextAlignment="Center"/><TextBlock x:Name="Axis3" Grid.Column="3" Style="{StaticResource MonoText}" FontSize="11" Foreground="{StaticResource Subtle}" TextAlignment="Center"/><TextBlock x:Name="Axis4" Grid.Column="4" Style="{StaticResource MonoText}" FontSize="11" Foreground="{StaticResource Subtle}" TextAlignment="Right"/>
+     </Grid>
+    </StackPanel></Border>
+
+    <Border Style="{StaticResource Card}" Margin="0,0,0,16"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <DockPanel Margin="18,14,18,6"><TextBlock x:Name="SaveState" DockPanel.Dock="Right" Text="Le modifiche si salvano automaticamente" Style="{StaticResource MonoText}" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/><StackPanel><TextBlock Text="App della sequenza" FontSize="16" FontWeight="SemiBold"/><TextBlock x:Name="SequenceSummary" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0"/></StackPanel></DockPanel>
      <Grid Grid.Row="1">
-      <DataGrid x:Name="AppsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserResizeColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EDF1F4" BorderThickness="0" Background="White" MinRowHeight="72" SelectionMode="Single" SelectionUnit="FullRow" AllowDrop="True" PreviewMouseLeftButtonDown="DragStart" MouseMove="DragMove" Drop="DropItem" MouseDoubleClick="EditSelected" SelectionChanged="SequenceSelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <DataGrid x:Name="AppsGrid" MinHeight="220" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserResizeColumns="False" CanUserReorderColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" MinRowHeight="64" SelectionMode="Single" SelectionUnit="FullRow" AllowDrop="True" PreviewMouseLeftButtonDown="DragStart" MouseMove="DragMove" Drop="DropItem" MouseDoubleClick="EditSelected" SelectionChanged="SequenceSelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SizeChanged="AppsGridSizeChanged" Margin="6,0">
        <DataGrid.Columns>
-        <DataGridTemplateColumn Header="Attiva" Width="64"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Enabled, Mode=OneWay}" Click="ToggleItem" AutomationProperties.Name="{Binding Name, StringFormat=Avvio di {0}}" HorizontalAlignment="Center"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="Applicazione" Width="*"><DataGridTemplateColumn.CellTemplate><DataTemplate><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Order}" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/><Image Grid.Column="1" Source="{Binding Icon}" Width="28" Height="28" HorizontalAlignment="Left"/><StackPanel Grid.Column="2"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding HealthLabel}" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Health}"/></StackPanel></Grid></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-        <DataGridTextColumn Header="Attesa" Binding="{Binding DelayLabel}" Width="130"/>
-        <DataGridTextColumn Header="Esecuzione" Binding="{Binding Status}" Width="155"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding Status}"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
+        <DataGridTemplateColumn Header="#" Width="44"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Order, StringFormat={}{0:00}}" Style="{StaticResource MonoText}" Foreground="{StaticResource Subtle}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+        <DataGridTemplateColumn Header="APP" Width="*" MinWidth="170"><DataGridTemplateColumn.CellTemplate><DataTemplate><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Image Source="{Binding Icon}" Width="28" Height="28" HorizontalAlignment="Left"/><StackPanel Grid.Column="1"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14.5" TextTrimming="CharacterEllipsis"/><TextBlock Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Health}"><Run Text="{Binding OriginLabel, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding HealthLabel, Mode=OneWay}"/></TextBlock></StackPanel></Grid></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+        <DataGridTemplateColumn Header="COMANDO" Width="1.3*"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding CommandLine, Mode=OneWay}" Style="{StaticResource MonoText}" Foreground="#B3C3D0" TextTrimming="CharacterEllipsis" ToolTip="{Binding CommandLine, Mode=OneWay}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+        <DataGridTemplateColumn Header="ATTESA" Width="96"><DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel><TextBlock Text="{Binding WaitLabel, Mode=OneWay}" Style="{StaticResource MonoText}" Foreground="{StaticResource Ink}"/><TextBlock Text="{Binding PlannedLabel, Mode=OneWay}" Style="{StaticResource MonoText}" FontSize="11" Foreground="{StaticResource Subtle}" Margin="0,3,0,0"/></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+        <DataGridTemplateColumn Header="ESITO" Width="160"><DataGridTemplateColumn.CellTemplate><DataTemplate><Border HorizontalAlignment="Left" CornerRadius="6" BorderThickness="1" BorderBrush="{Binding StatusLine}" Padding="8,3"><TextBlock Text="{Binding Status}" Style="{StaticResource MonoText}" FontSize="11.5" Foreground="{Binding StatusColor}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}"/></Border></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+        <DataGridTemplateColumn Header="ON" Width="64"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Enabled, Mode=OneWay}" Click="ToggleItem" AutomationProperties.Name="{Binding Name, StringFormat=Avvio di {0}}" HorizontalAlignment="Left"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
        </DataGrid.Columns>
       </DataGrid>
-      <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Margin="20,38,20,0"><TextBlock Text="Cominciamo dalla prima app" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock Text="Premi Aggiungi app e scegli ciò che usi ogni giorno." Foreground="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"/></StackPanel>
+      <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Margin="20,40,20,0"><TextBlock Text="Cominciamo dalla prima app" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock Text="Premi Aggiungi app, oppure sposta un’app dalla pagina Avvio di Windows." Foreground="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"/></StackPanel>
      </Grid>
-     <WrapPanel x:Name="EditActions" Grid.Row="2" Margin="16"><Button x:Name="UpButton" Content="↑" AutomationProperties.Name="Sposta in alto" ToolTip="Sposta in alto" Click="MoveUp"/><Button x:Name="DownButton" Content="↓" AutomationProperties.Name="Sposta in basso" ToolTip="Sposta in basso" Click="MoveDown"/><Button x:Name="EditButton" Content="Modifica" Click="EditSelected"/><Button x:Name="RemoveButton" Content="Togli dalla sequenza" Click="RemoveApp"/></WrapPanel>
+     <DockPanel Grid.Row="2" Margin="16,12,16,14"><TextBlock DockPanel.Dock="Right" Text="Trascina le righe o usa le frecce per riordinare." Style="{StaticResource MonoText}" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
+      <WrapPanel x:Name="EditActions"><Button x:Name="UpButton" Content="↑" AutomationProperties.Name="Sposta in alto" ToolTip="Sposta in alto" Click="MoveUp"/><Button x:Name="DownButton" Content="↓" AutomationProperties.Name="Sposta in basso" ToolTip="Sposta in basso" Click="MoveDown"/><Button x:Name="EditButton" Content="Modifica" Click="EditSelected"/><Button x:Name="RemoveButton" Content="Togli dalla sequenza" Click="RemoveApp"/></WrapPanel>
+     </DockPanel>
     </Grid></Border>
-    <Grid Grid.Row="3" Margin="0,16,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel VerticalAlignment="Center"><TextBlock x:Name="SaveState" Text="Le modifiche si salvano automaticamente" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/><TextBlock Text="Trascina le app o usa le frecce per riordinarle." Foreground="{StaticResource Muted}" FontSize="12" Margin="0,5,12,0" TextWrapping="Wrap"/></StackPanel><StackPanel Grid.Column="1" Orientation="Horizontal"><Button x:Name="RunButton" Content="Avvia adesso" Style="{StaticResource Primary}" Click="Run"/><Button x:Name="StopButton" Content="Interrompi" Click="Stop" IsEnabled="False" Margin="0"/></StackPanel></Grid>
-   </Grid>
-   <Grid x:Name="WindowsPage" Visibility="Collapsed"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <StackPanel Margin="0,0,0,18"><TextBlock Text="Cosa si apre con Windows" FontSize="28" FontWeight="SemiBold"/><TextBlock Text="Per ogni app scegli: nella sequenza, con ordine e attesa; disattivata; oppure lasciata a Windows. AppAvvio fa rispettare le tue scelte a ogni accesso." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8,0,0"/></StackPanel>
-    <StackPanel Grid.Row="1" Margin="0,0,0,16"><TextBlock Text="Cerca un’app" Margin="0,0,0,6"/><TextBox x:Name="WindowsSearch" TextChanged="FilterWindows" AutomationProperties.Name="Cerca negli avvii di Windows"/><CheckBox x:Name="ShowSystemCheck" Content="Mostra anche le voci di sistema e quelle da gestire manualmente" Click="FilterWindows" Margin="0,12,0,0"/><TextBlock x:Name="WindowsStatus" Text="Sto cercando le app…" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,0"/><TextBlock x:Name="CorrectionsText" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12" Margin="0,10,0,0" MaxHeight="90" TextTrimming="CharacterEllipsis"/></StackPanel>
-    <Border Grid.Row="2" Style="{StaticResource Card}" Padding="8"><ListBox x:Name="WindowsApps" SelectionChanged="WindowsSelectionChanged" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><ListBox.ItemTemplate><DataTemplate><Grid Margin="10,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding FriendlyDescription}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12" Margin="0,5,10,0"/></StackPanel><TextBlock Grid.Column="1" Text="{Binding StateLabel}" Foreground="{StaticResource Accent}" VerticalAlignment="Center"/></Grid></DataTemplate></ListBox.ItemTemplate></ListBox></Border>
-    <StackPanel Grid.Row="3" Margin="0,16,0,0"><WrapPanel><Button x:Name="ImportButton" Content="Sposta nella sequenza" Style="{StaticResource Primary}" Click="ImportSelected" IsEnabled="False"/><Button x:Name="ToggleStartupButton" Content="Disattiva avvio" Click="ToggleWindowsStartup" IsEnabled="False"/><Button x:Name="RefreshButton" Content="Aggiorna elenco" Click="RefreshWindows"/></WrapPanel><Button Content="Apri le impostazioni di Windows ↗" Click="OpenStartupSettings" HorizontalAlignment="Left" Margin="0,10,0,0"/></StackPanel>
-   </Grid>
-   <Grid x:Name="UpdatesPage" Visibility="Collapsed"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <StackPanel Margin="0,0,0,20"><TextBlock Text="Un’app sempre al passo." FontSize="28" FontWeight="SemiBold"/><TextBlock Text="Tutte le novità e gli aggiornamenti di AppAvvio." Foreground="{StaticResource Muted}" Margin="0,8,0,0"/></StackPanel>
-    <Border Grid.Row="1" Style="{StaticResource Card}" Padding="20" Margin="0,0,0,16"><StackPanel><TextBlock x:Name="VersionText" FontSize="20" FontWeight="SemiBold"/><TextBlock x:Name="UpdateStatus" Text="Controlla se è disponibile una nuova versione." Foreground="{StaticResource Muted}" Margin="0,8,0,16" TextWrapping="Wrap"/><WrapPanel><Button x:Name="CheckUpdateButton" Content="Controlla aggiornamenti" Click="CheckUpdates"/><Button x:Name="InstallUpdateButton" Content="Scarica e installa" Style="{StaticResource Primary}" Click="InstallUpdate" IsEnabled="False"/></WrapPanel><ProgressBar x:Name="DownloadProgress" Height="5" Margin="0,16,0,0" Minimum="0" Maximum="100" Visibility="Collapsed" Foreground="{StaticResource Accent}"/></StackPanel></Border>
-    <Border Grid.Row="2" Style="{StaticResource Card}" Padding="20"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Le novità" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,16"/><TextBox Grid.Row="1" x:Name="Changelog" VerticalContentAlignment="Top" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent" Padding="0" Text="Premi Controlla aggiornamenti per leggere le novità. Potrai rileggerle anche senza connessione."/></Grid></Border>
-   </Grid>
-   <TextBlock Grid.Row="1" x:Name="StatusText" Text="Scegli le tue app per cominciare." Margin="0,16,0,0" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" MaxHeight="48" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+
+    <Grid x:Name="SequenceBottom"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <Border x:Name="MiniLogCard" Style="{StaticResource CardAlt}" Padding="18,14"><StackPanel>
+      <DockPanel Margin="0,0,0,10"><TextBlock DockPanel.Dock="Right" Text="● live" Style="{StaticResource MonoText}" FontSize="11" Foreground="{StaticResource Accent}"/><TextBlock Text="Monitor regole" FontWeight="SemiBold"/></DockPanel>
+      <ItemsControl x:Name="MiniLog" ItemTemplate="{StaticResource ActivityTemplate}"/>
+      <TextBlock x:Name="MiniLogEmpty" Text="Ancora nessuna attività registrata." Style="{StaticResource MonoText}"/>
+     </StackPanel></Border>
+     <Border x:Name="DetailsCard" Grid.Column="2" Style="{StaticResource CardAlt}" Padding="18,14"><StackPanel>
+      <DockPanel Margin="0,0,0,12"><Button DockPanel.Dock="Right" Content="Modifica" Style="{StaticResource Small}" Click="EditSelected" IsEnabled="{Binding IsEnabled, ElementName=EditButton}"/><TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding SelectedItem.Name, ElementName=AppsGrid, StringFormat=Dettagli · {0}, FallbackValue=Dettagli, TargetNullValue=Dettagli}"/></DockPanel>
+      <Grid x:Name="DetailsPanel"><Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+       <TextBlock Text="Eseguibile" Style="{StaticResource DetailKey}"/><TextBlock Grid.Column="1" Text="{Binding SelectedItem.Path, ElementName=AppsGrid}" Style="{StaticResource DetailValue}"/>
+       <TextBlock Grid.Row="1" Text="Argomenti" Style="{StaticResource DetailKey}"/><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedItem.Arguments, ElementName=AppsGrid, TargetNullValue=–}" Style="{StaticResource DetailValue}"/>
+       <TextBlock Grid.Row="2" Text="Cartella" Style="{StaticResource DetailKey}"/><TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedItem.WorkingDirectory, ElementName=AppsGrid}" Style="{StaticResource DetailValue}"/>
+       <TextBlock Grid.Row="3" Text="Origine" Style="{StaticResource DetailKey}"/><TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedItem.OriginLabel, ElementName=AppsGrid, Mode=OneWay}" Style="{StaticResource DetailValue}"/>
+       <TextBlock Grid.Row="4" Text="Controllo" Style="{StaticResource DetailKey}"/><TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedItem.Health, ElementName=AppsGrid}" Style="{StaticResource DetailValue}" FontFamily="Segoe UI" Foreground="{StaticResource Accent}"/>
+      </Grid>
+      <TextBlock x:Name="DetailsEmpty" Text="Seleziona un’app per vederne percorso, argomenti e origine." Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+     </StackPanel></Border>
+    </Grid>
+   </StackPanel></ScrollViewer>
+
+   <ScrollViewer x:Name="WindowsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"><StackPanel Margin="28,24,28,12">
+    <TextBlock Text="~/avvio-windows" Style="{StaticResource PathLabel}"/>
+    <TextBlock Text="Avvio di Windows" Style="{StaticResource Title}"/>
+    <TextBlock Text="Ogni app che parte con Windows e la regola che AppAvvio fa rispettare a ogni accesso: nella sequenza, disattivata o lasciata a Windows." Foreground="{StaticResource Muted}" Margin="0,6,0,16" TextWrapping="Wrap"/>
+    <TextBlock Text="Cerca un’app" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+    <TextBox x:Name="WindowsSearch" TextChanged="FilterWindows" AutomationProperties.Name="Cerca negli avvii di Windows" Margin="0,0,0,12"/>
+    <WrapPanel Margin="0,0,0,4">
+     <RadioButton x:Name="FilterAll" GroupName="WindowsFilter" Style="{StaticResource Chip}" Content="Tutte" IsChecked="True" Checked="FilterWindows"/>
+     <RadioButton x:Name="FilterSeq" GroupName="WindowsFilter" Style="{StaticResource Chip}" Content="Sequenza" Checked="FilterWindows"/>
+     <RadioButton x:Name="FilterOff" GroupName="WindowsFilter" Style="{StaticResource Chip}" Content="Disattivate" Checked="FilterWindows"/>
+     <RadioButton x:Name="FilterWin" GroupName="WindowsFilter" Style="{StaticResource Chip}" Content="Windows" Checked="FilterWindows"/>
+     <RadioButton x:Name="FilterNew" GroupName="WindowsFilter" Style="{StaticResource Chip}" Content="Nuove" Checked="FilterWindows"/>
+     <CheckBox x:Name="ShowSystemCheck" Content="Voci di sistema (sola lettura)" Click="FilterWindows" Margin="8,6,0,6"/>
+    </WrapPanel>
+    <TextBlock x:Name="WindowsStatus" Text="Sto cercando le app…" Style="{StaticResource MonoText}" TextWrapping="Wrap" Margin="0,4,0,14"/>
+    <Grid x:Name="WindowsContent"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <Border x:Name="WindowsListCard" Style="{StaticResource Card}" VerticalAlignment="Top"><StackPanel>
+      <Grid Margin="16,12,16,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="196"/></Grid.ColumnDefinitions><TextBlock Text="APP · ORIGINE" Style="{StaticResource Caption}"/><TextBlock Grid.Column="1" Text="REGOLA" Style="{StaticResource Caption}"/><TextBlock Grid.Column="2" Text="SCELTA" Style="{StaticResource Caption}"/></Grid>
+      <ListBox x:Name="WindowsApps" MinHeight="120" SelectionChanged="WindowsSelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"><ListBox.ItemTemplate><DataTemplate>
+       <Grid Margin="16,9" Opacity="{Binding RowOpacity}"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="196"/></Grid.ColumnDefinitions>
+        <DockPanel Margin="0,0,10,0"><Border Width="28" Height="28" CornerRadius="7" Background="#12304A" Margin="0,0,10,0" VerticalAlignment="Center"><TextBlock Text="{Binding Initial}" FontWeight="Bold" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Details}"/><TextBlock Text="{Binding OriginShort}" Style="{StaticResource MonoText}" FontSize="11" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel>
+        <Border Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="6" BorderThickness="1" BorderBrush="{Binding RuleLine}" Padding="8,3" Margin="0,0,8,0"><TextBlock Text="{Binding StateLabel}" FontSize="11.5" Foreground="{Binding RuleColor}" TextTrimming="CharacterEllipsis" ToolTip="{Binding FriendlyDescription}"/></Border>
+        <Border Grid.Column="2" CornerRadius="7" BorderBrush="{StaticResource Control}" BorderThickness="1" ClipToBounds="True" VerticalAlignment="Center" IsEnabled="{Binding CanManage}"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+         <Button Content="Sequenza" Style="{StaticResource Segment}" Tag="{Binding SeqTag}" BorderThickness="0,0,1,0" Click="ChooseSequence" AutomationProperties.Name="{Binding Name, StringFormat={}{0}: nella sequenza}"/>
+         <Button Grid.Column="1" Content="Off" Style="{StaticResource Segment}" Tag="{Binding OffTag}" BorderThickness="0,0,1,0" Click="ChooseOff" AutomationProperties.Name="{Binding Name, StringFormat={}{0}: disattivata}"/>
+         <Button Grid.Column="2" Content="Windows" Style="{StaticResource Segment}" Tag="{Binding WinTag}" BorderThickness="0" Click="ChooseWindows" AutomationProperties.Name="{Binding Name, StringFormat={}{0}: lasciata a Windows}"/>
+        </Grid></Border>
+       </Grid>
+      </DataTemplate></ListBox.ItemTemplate></ListBox>
+     </StackPanel></Border>
+
+     <StackPanel x:Name="WindowsSide" Grid.Column="2">
+      <Border x:Name="NewAppCard" Visibility="Collapsed" Background="{StaticResource CoralSoft}" BorderBrush="{StaticResource CoralLine}" BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,16"><StackPanel>
+       <TextBlock x:Name="NewAppOrigin" Style="{StaticResource MonoText}" FontSize="11" Foreground="{StaticResource Coral}"/>
+       <TextBlock x:Name="NewAppName" FontWeight="SemiBold" FontSize="16" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+       <TextBlock Text="Si è aggiunta all’avvio di Windows dopo l’ultimo controllo. AppAvvio non l’ha modificata." Foreground="#E8B9AC" FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,12"/>
+       <WrapPanel><Button Content="In sequenza" Style="{StaticResource Primary}" Click="NewAppToSequence" Padding="12,6" MinHeight="36"/><Button Content="Disattiva" Click="NewAppOff" Padding="12,6" MinHeight="36"/><Button Content="Lascia" Click="NewAppKeep" Padding="12,6" MinHeight="36" Margin="0"/></WrapPanel>
+      </StackPanel></Border>
+      <Border Style="{StaticResource CardAlt}" Padding="16,14" Margin="0,0,0,16"><StackPanel>
+       <CheckBox x:Name="EnforceCheck" Click="ToggleEnforce" IsChecked="True" VerticalContentAlignment="Top"><StackPanel><TextBlock Text="Fai rispettare le regole" FontWeight="SemiBold"/><TextBlock Text="Ridisattiva le app che hanno riattivato da sole il proprio avvio: all’accesso, dopo 45 s, alla chiusura e alla disconnessione." Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel></CheckBox>
+       <Border Height="1" Background="{StaticResource Line}" Margin="0,14"/>
+       <TextBlock Text="CORREZIONI RECENTI" Style="{StaticResource Caption}" Margin="0,0,0,8"/>
+       <ItemsControl x:Name="CorrectionsList"><ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,0,0,8"><TextBlock Style="{StaticResource MonoText}" FontSize="11.5"><Run Text="{Binding Time, Mode=OneWay}" Foreground="#7690A3"/><Run Text=" "/><Run Text="{Binding Name, Mode=OneWay}" Foreground="#FF8466"/></TextBlock><TextBlock Text="{Binding Detail}" Style="{StaticResource MonoText}" FontSize="11.5" Foreground="#B3C3D0" TextWrapping="Wrap" Margin="0,2,0,0"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+       <TextBlock x:Name="CorrectionsText" Text="Nessuna correzione finora." Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+       <Button Content="Apri il monitor" Style="{StaticResource Small}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OpenMonitor"/>
+      </StackPanel></Border>
+      <Border Style="{StaticResource CardAlt}" Padding="16,14"><StackPanel>
+       <TextBlock x:Name="SelectedEntryName" Text="Nessuna voce selezionata" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+       <TextBlock x:Name="SelectedEntryDetails" Style="{StaticResource MonoText}" FontSize="11.5" TextWrapping="Wrap" Margin="0,6,0,0" Text="Seleziona una riga per vederne origine e comando."/>
+       <TextBlock x:Name="SelectedEntryNote" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,12"/>
+       <WrapPanel><Button x:Name="ImportButton" Content="Sposta nella sequenza" Style="{StaticResource Primary}" Click="ImportSelected" IsEnabled="False" Padding="12,6" MinHeight="36" Margin="0,0,8,8"/><Button x:Name="ToggleStartupButton" Content="Disattiva avvio" Click="ToggleWindowsStartup" IsEnabled="False" Padding="12,6" MinHeight="36" Margin="0,0,8,8"/></WrapPanel>
+       <Border Height="1" Background="{StaticResource Line}" Margin="0,6,0,12"/>
+       <WrapPanel><Button x:Name="RefreshButton" Content="⟳  Aggiorna elenco" Click="RefreshWindows" Style="{StaticResource Small}" Margin="0,0,8,8"/><Button Content="Impostazioni di Windows ↗" Click="OpenStartupSettings" Style="{StaticResource Small}" Margin="0,0,0,8"/></WrapPanel>
+      </StackPanel></Border>
+     </StackPanel>
+    </Grid>
+   </StackPanel></ScrollViewer>
+
+   <ScrollViewer x:Name="MonitorPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"><StackPanel Margin="28,24,28,12">
+    <TextBlock Text="~/monitor" Style="{StaticResource PathLabel}"/>
+    <TextBlock Text="Monitor regole" Style="{StaticResource Title}"/>
+    <TextBlock Text="Sequenze eseguite, correzioni automatiche, nuove app di avvio e scelte fatte da te, dalla più recente." Foreground="{StaticResource Muted}" Margin="0,6,0,16" TextWrapping="Wrap"/>
+    <Border Style="{StaticResource CardAlt}" Padding="18,14" Margin="0,0,0,16"><DockPanel><TextBlock x:Name="MonitorRulesState" DockPanel.Dock="Right" Style="{StaticResource MonoText}" VerticalAlignment="Center"/><WrapPanel VerticalAlignment="Center"><TextBlock Text="RUN" Style="{StaticResource MonoText}" Foreground="{StaticResource Info}" Margin="0,0,6,0"/><TextBlock Text="sequenza   " Style="{StaticResource MonoText}"/><TextBlock Text="OK" Style="{StaticResource MonoText}" Foreground="{StaticResource Accent}" Margin="0,0,6,0"/><TextBlock Text="completata   " Style="{StaticResource MonoText}"/><TextBlock Text="FIX" Style="{StaticResource MonoText}" Foreground="{StaticResource Coral}" Margin="0,0,6,0"/><TextBlock Text="correzione   " Style="{StaticResource MonoText}"/><TextBlock Text="NEW" Style="{StaticResource MonoText}" Foreground="{StaticResource Coral}" Margin="0,0,6,0"/><TextBlock Text="nuova app   " Style="{StaticResource MonoText}"/><TextBlock Text="SET" Style="{StaticResource MonoText}" Foreground="#B3C3D0" Margin="0,0,6,0"/><TextBlock Text="tua scelta" Style="{StaticResource MonoText}"/></WrapPanel></DockPanel></Border>
+    <Border Style="{StaticResource Card}" Padding="18,14"><StackPanel>
+     <ItemsControl x:Name="ActivityList" ItemTemplate="{StaticResource ActivityTemplate}"/>
+     <TextBlock x:Name="ActivityEmpty" Text="Ancora nessuna attività registrata." Style="{StaticResource MonoText}"/>
+    </StackPanel></Border>
+   </StackPanel></ScrollViewer>
+
+   <ScrollViewer x:Name="UpdatesPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"><StackPanel Margin="28,24,28,12">
+    <TextBlock Text="~/aggiornamenti" Style="{StaticResource PathLabel}"/>
+    <TextBlock Text="Aggiornamenti" Style="{StaticResource Title}"/>
+    <TextBlock Text="Versione installata, nuove release e novità di AppAvvio." Foreground="{StaticResource Muted}" Margin="0,6,0,16" TextWrapping="Wrap"/>
+    <Border Style="{StaticResource Card}" Padding="20" Margin="0,0,0,16"><StackPanel><TextBlock x:Name="VersionText" FontFamily="{StaticResource Mono}" FontSize="20" FontWeight="SemiBold"/><TextBlock x:Name="UpdateStatus" Text="Controlla se è disponibile una nuova versione." Foreground="{StaticResource Muted}" Margin="0,8,0,16" TextWrapping="Wrap"/><WrapPanel><Button x:Name="CheckUpdateButton" Content="Controlla aggiornamenti" Click="CheckUpdates"/><Button x:Name="InstallUpdateButton" Content="Scarica e installa" Style="{StaticResource Primary}" Click="InstallUpdate" IsEnabled="False"/></WrapPanel><ProgressBar x:Name="DownloadProgress" Height="4" Margin="0,16,0,0" Minimum="0" Maximum="100" Visibility="Collapsed"/></StackPanel></Border>
+    <Border Style="{StaticResource CardAlt}" Padding="20"><StackPanel><TextBlock Text="Le novità" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/><TextBox x:Name="Changelog" MinHeight="240" VerticalContentAlignment="Top" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderBrush="Transparent" Background="Transparent" Padding="0" FontFamily="{StaticResource Mono}" FontSize="12.5" Text="Premi Controlla aggiornamenti per leggere le novità. Potrai rileggerle anche senza connessione."/></StackPanel></Border>
+   </StackPanel></ScrollViewer>
+
+   <Border x:Name="StatusBar" Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Background="{StaticResource Sidebar}" Padding="28,8"><TextBlock x:Name="StatusText" Text="Scegli le tue app per cominciare." Style="{StaticResource MonoText}" Foreground="#B3C3D0" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/></Border>
   </Grid>
  </Grid>
 </Window>
