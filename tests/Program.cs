@@ -293,6 +293,10 @@ if (args.Contains("--render"))
                 using var file = File.Create("artifacts/screenshots/" + name + ".png");
                 encoder.Save(file);
             }
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            typeof(MainWindow).GetField("lastRun", flags)!.SetValue(window, new LastRunInfo { Started = new DateTime(2026, 12, 4, 8, 31, 2), Seconds = 41.2, Marks = [
+                new() { Name = "Discord", Offset = 0.4, Ok = true }, new() { Name = "Outlook", Offset = 10.6, Ok = true }, new() { Name = "Spotify", Offset = 20.9, Ok = true }, new() { Name = "Steam", Offset = 40.8, Ok = false } ] });
+            typeof(MainWindow).GetMethod("DrawTimeline", flags)!.Invoke(window, null);
             Render("sequence", 1180, 760);
             Render("sequence-small", 900, 580);
             var scroller = FindVisual<ScrollViewer>(grid);
@@ -329,6 +333,7 @@ if (args.Contains("--render"))
             Check(!((Button)window.FindName("ImportButton")).IsEnabled && !((Button)window.FindName("ToggleStartupButton")).IsEnabled, "Le azioni non supportate sulle voci di sistema sono disabilitate");
             windowsList.SelectedIndex = 0;
             Render("windows-small", 900, 580);
+            Console.WriteLine($"INFO: altezza campo di ricerca {filter.ActualHeight:0} px");
             ((RadioButton)window.FindName("UpdatesNav")).IsChecked = true;
             Render("updates", 1180, 760);
             Check(((TextBlock)window.FindName("StatusText")).Visibility == Visibility.Collapsed, "Gli aggiornamenti non mostrano messaggi della sequenza");

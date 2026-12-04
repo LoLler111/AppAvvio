@@ -39,7 +39,7 @@
     <TextBlock Text="Sequenza di avvio" Style="{StaticResource Title}"/>
     <TextBlock Text="Ordine, attese ed esito dell’ultimo accesso a Windows." Foreground="{StaticResource Muted}" Margin="0,6,0,16" TextWrapping="Wrap"/>
     <Border Style="{StaticResource CardAlt}" Padding="14,10" Margin="0,0,0,16"><DockPanel>
-     <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center"><Button x:Name="AddButton" Content="＋  Aggiungi app" Click="AddApp"/><Button x:Name="StopButton" Content="Interrompi" Click="Stop" IsEnabled="False"/><Button x:Name="RunButton" Content="▶  Avvia adesso" Style="{StaticResource Primary}" Click="Run" Margin="0"/></WrapPanel>
+     <WrapPanel x:Name="ToolbarActions" DockPanel.Dock="Right" VerticalAlignment="Center"><Button x:Name="AddButton" Content="＋  Aggiungi app" Click="AddApp"/><Button x:Name="StopButton" Content="Interrompi" Click="Stop" IsEnabled="False"/><Button x:Name="RunButton" Content="▶  Avvia adesso" Style="{StaticResource Primary}" Click="Run" Margin="0"/></WrapPanel>
      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
       <CheckBox x:Name="LoginCheck" Content="All’accesso a Windows" Click="ToggleLogin" FontWeight="SemiBold" AutomationProperties.Name="Apri la mia sequenza quando accedo a Windows"/>
       <Button x:Name="StartupOptionsButton" Content="Opzioni" Click="OpenStartupOptions" Style="{StaticResource Small}" Margin="14,0,12,0"/>

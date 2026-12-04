@@ -413,7 +413,7 @@ public partial class MainWindow : Window
         if (WindowsApps == null || ShowSystemCheck == null || WindowsSearch == null || FilterNew == null) return;
         foreach (var entry in allWindowsItems)
         {
-            entry.RuleLabel = RuleLabel(entry);
+            entry.RuleLabel = entry.CanManage ? RuleLabel(entry) : entry.IsEnabled ? "Sistema · sola lettura" : "Sistema · disattivata";
             entry.Choice = SequenceItemFor(entry) != null ? "seq" : !entry.IsEnabled || disabledStartup.Any(x => x.Identity == entry.Identity) ? "off" : "win";
             entry.IsNew = entry.IsEnabled && newStartup.Contains(entry.Identity) && !HasRule(entry);
         }
@@ -740,6 +740,8 @@ public partial class MainWindow : Window
         Grid.SetColumnSpan(WindowsSide, stack ? 3 : 1); Grid.SetColumnSpan(WindowsListCard, stack ? 3 : 1);
         WindowsSide.Margin = new Thickness(0, stack ? 16 : 0, 0, 0);
         KpiGrid.Columns = content < 760 ? 2 : 4;
+        DockPanel.SetDock(ToolbarActions, narrow ? Dock.Bottom : Dock.Right);
+        ToolbarActions.Margin = new Thickness(0, narrow ? 10 : 0, 0, 0);
         foreach (Border kpi in KpiGrid.Children) kpi.Margin = new Thickness(0, 0, 12, KpiGrid.Columns == 2 ? 12 : 0);
     }
 
