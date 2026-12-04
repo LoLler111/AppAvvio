@@ -119,14 +119,37 @@ var backupConfig = System.Text.Json.JsonSerializer.Deserialize<Configuration>(ba
 Check(backupConfig.DisabledStartup.Count == 2 && backupConfig.Items.Count == 0 && backupConfig.DisabledStartup[0].TaskXml == taskXml, "Disattivazione indipendente dalla sequenza conserva i backup dopo la riapertura");
 
 var notes = UpdateService.FormatChangelog("""
-[
- {"draft":false,"prerelease":false,"tag_name":"v0.2.0","published_at":"2026-10-22T12:00:00Z","body":"Interfaccia e aggiornamenti"},
- {"draft":true,"prerelease":false,"tag_name":"draft","published_at":null,"body":"Nascosto"},
- {"draft":false,"prerelease":true,"tag_name":"beta","published_at":null,"body":"Nascosto"}
-]
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:lang="en-US">
+  <id>tag:github.com,2008:https://github.com/LoLler111/AppAvvio/releases</id>
+  <link type="text/html" rel="alternate" href="https://github.com/LoLler111/AppAvvio/releases"/>
+  <title>Release notes from AppAvvio</title>
+  <updated>2026-12-01T13:42:09Z</updated>
+  <entry>
+    <id>tag:github.com,2008:Repository/1/v0.3.0</id>
+    <updated>2026-11-02T08:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/LoLler111/AppAvvio/releases/tag/v0.3.0"/>
+    <title>AppAvvio 0.3.0</title>
+    <content type="html">&lt;h2&gt;Novità&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Avvio più &lt;strong&gt;rapido&lt;/strong&gt; &amp;amp; leggero&lt;/li&gt;
+&lt;li&gt;Avviso per le app che si riattivano&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Le impostazioni&lt;br&gt;restano.&lt;/p&gt;</content>
+    <author><name>github-actions[bot]</name></author>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1/v0.2.0</id>
+    <updated>2026-10-22T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/LoLler111/AppAvvio/releases/tag/v0.2.0"/>
+    <title>AppAvvio 0.2.0</title>
+    <content type="html">&lt;p&gt;Interfaccia e aggiornamenti&lt;/p&gt;</content>
+  </entry>
+</feed>
 """);
-Check(notes.Contains("v0.2.0") && notes.Contains("22/10/2026") && !notes.Contains("Nascosto"), "Il changelog include solo release pubbliche stabili");
-Check(UpdateService.FormatChangelog("[]").Contains("Nessuna"), "Gestione repository senza release");
+Check(notes.Contains("v0.3.0  ·  02/11/2026") && notes.Contains("v0.2.0  ·  22/10/2026") && notes.IndexOf("v0.3.0") < notes.IndexOf("v0.2.0"), "Il changelog elenca le release del feed, dalla più recente");
+Check(notes.Contains("## Novità\n\n- Avvio più rapido & leggero\n- Avviso per le app che si riattivano\n\nLe impostazioni\nrestano.") && !notes.Contains("<"), "Le note in HTML del feed diventano testo semplice");
+Check(UpdateService.FormatChangelog("""<feed xmlns="http://www.w3.org/2005/Atom"><title>Release notes from AppAvvio</title></feed>""").Contains("Nessuna"), "Gestione repository senza release");
 Velopack.VelopackApp.Build().Run();
 Check(!new UpdateService().IsInstalled, "La build di sviluppo non tenta di aggiornarsi come installazione");
 
@@ -137,7 +160,7 @@ if (args.Contains("--github"))
     var locator = new Velopack.Locators.TestVelopackLocator("AppAvvio", "0.1.0", cache);
     var updater = new UpdateService(locator);
     var update = await updater.CheckAsync();
-    Check(update != null && update.TargetFullRelease.Version.ToString() == UpdateService.CurrentVersion, "GitHub propone la release pubblicata a un client precedente");
+    Check(update != null && update.TargetFullRelease.Version.ToString() == UpdateService.CurrentVersion, "GitHub (releases/latest/download) propone la release pubblicata a un client precedente");
     await updater.DownloadAsync(update!, _ => { });
     Check(File.Exists(Path.Combine(cache, update!.TargetFullRelease.FileName)), "Download e verifica integrità del pacchetto GitHub completati");
     var current = new UpdateService(new Velopack.Locators.TestVelopackLocator("AppAvvio", UpdateService.CurrentVersion, cache));
