@@ -50,7 +50,7 @@ I pacchetti non hanno una firma Authenticode; Velopack gestisce la verifica di i
 - Test: `dotnet run --project tests/AppAvvio.Tests.csproj -c Release`.
 - Test e anteprime WPF: aggiungere `-- --render`. Le immagini sono in `artifacts/screenshots`; le anteprime usano dati di prova senza salvare impostazioni personali.
 - Integrazione Task Scheduler: aggiungere `-- --scheduler-integration`. Crea e rimuove un’attività temporanea, senza eseguirne il comando.
-- Pacchetto locale: `./scripts/release.ps1 -Version 0.6.1`.
+- Pacchetto locale: `./scripts/release.ps1 -Version 0.6.2`.
 - Pubblicazione: aggiornare versione e note, quindi pubblicare il tag `vX.Y.Z`. Il workflow crea installer e feed. Conservare feed e pacchetti nupkg nelle release.
 
 Verifiche manuali per una versione installata: aggiunta e riapertura, salvataggio in caso di errore del disco, avvio al login con e senza finestra, riapertura dall’icona e dal menu Start, interruzione durante l’attesa, aggiornamento e riavvio, ridimensionamento e navigazione da tastiera.

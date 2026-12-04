@@ -1,10 +1,6 @@
 ## Novità
-- All’accesso AppAvvio parte subito tramite Utilità di pianificazione, senza attendere il ritardo con cui Windows apre le altre app di avvio. Le registrazioni esistenti vengono convertite automaticamente.
-- Le app della sequenza vengono aperte prima del controllo degli avvii di Windows, che ora segue a fine sequenza o dopo un minuto.
-- Avviso dedicato quando un’app (per esempio Discord) si riaggiunge da sola all’avvio di Windows, con le indicazioni per disattivarlo.
-- Le app aperte da AppAvvio mantengono la priorità normale.
-- Avvio di AppAvvio più rapido grazie alla compilazione anticipata.
-- La disinstallazione rimuove anche l’avvio automatico di AppAvvio.
+- Il controllo degli aggiornamenti non usa più l’API di GitHub, che senza account permette 60 richieste l’ora per rete: con più PC in casa, o dopo qualche controllo di fila, poteva fallire. Ora legge direttamente i file dell’ultima release, senza quel limite.
+- Anche l’elenco delle novità arriva per la stessa via e mostra le ultime 10 versioni.
 
 ## Compatibilità
-Le impostazioni precedenti vengono conservate. Se l’attività pianificata non può essere creata, AppAvvio continua a usare l’avvio dal registro.
+Nessun cambiamento per impostazioni e sequenze. Le versioni precedenti trovano questo aggiornamento come sempre.
