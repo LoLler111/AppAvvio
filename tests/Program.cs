@@ -118,6 +118,81 @@ var backupJson = System.Text.Json.JsonSerializer.Serialize(new Configuration { D
 var backupConfig = System.Text.Json.JsonSerializer.Deserialize<Configuration>(backupJson)!;
 Check(backupConfig.DisabledStartup.Count == 2 && backupConfig.Items.Count == 0 && backupConfig.DisabledStartup[0].TaskXml == taskXml, "Disattivazione indipendente dalla sequenza conserva i backup dopo la riapertura");
 
+var legacyConfig = System.Text.Json.JsonSerializer.Deserialize<Configuration>("""{"QuietStartup":true,"Items":[],"DisabledStartup":[]}""")!;
+Check(legacyConfig.EnforceRules && legacyConfig.Corrections.Count == 0 && legacyConfig.KnownStartup == null, "Le impostazioni precedenti attivano il rispetto delle scelte senza segnalare tutte le app come nuove");
+var rulesJson = System.Text.Json.JsonSerializer.Serialize(new Configuration { EnforceRules = false, KnownStartup = ["a"], Corrections = [new StartupCorrection { Name = "Discord", Detail = "test", When = new DateTime(2026, 12, 4, 9, 1, 0) }] });
+var rulesConfig = System.Text.Json.JsonSerializer.Deserialize<Configuration>(rulesJson)!;
+Check(!rulesConfig.EnforceRules && rulesConfig.KnownStartup!.Single() == "a" && rulesConfig.Corrections.Single().ToString() == "04/12 09:01 · Discord · test", "Scelte, app conosciute e correzioni persistono dopo la riapertura");
+
+// An app that re-adds its own Run entry is switched off again; a new command becomes the backup.
+var reapplyKey = @"Software\AppAvvioTests\" + Guid.NewGuid().ToString("N");
+try
+{
+    var rule = new StartupEntry { Name = "Discord", Command = "\"C:\\Discord\\Update.exe\" --processStart Discord.exe", Source = "Registro utente", ValueKind = (int)Microsoft.Win32.RegistryValueKind.String };
+    Microsoft.Win32.Registry.CurrentUser.CreateSubKey(reapplyKey).Dispose();
+    Check(StartupCatalog.Reapply(rule, reapplyKey) == null, "Una voce ancora disattivata non viene toccata");
+    using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(reapplyKey, true)) key!.SetValue(rule.Name, rule.Command);
+    var detail = StartupCatalog.Reapply(rule, reapplyKey);
+    using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(reapplyKey)) Check(detail != null && detail.Contains("di nuovo") && key!.GetValue(rule.Name) == null, "Una voce di registro riattivata dall’app viene disattivata di nuovo");
+    using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(reapplyKey, true)) key!.SetValue(rule.Name, "\"C:\\Discord\\app-2\\Update.exe\" --processStart Discord.exe");
+    detail = StartupCatalog.Reapply(rule, reapplyKey);
+    Check(detail != null && detail.Contains("comando nuovo") && rule.Command.Contains("app-2"), "Un comando aggiornato dall’app diventa il nuovo backup");
+    StartupCatalog.Restore(rule, reapplyKey);
+    using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(reapplyKey)) Check(Equals(key!.GetValue(rule.Name), rule.Command), "Il ripristino usa il comando più recente");
+}
+finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(reapplyKey, false); }
+
+var shortcutFolder = Path.Combine(Path.GetTempPath(), "AppAvvioTests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(shortcutFolder);
+try
+{
+    var shortcut = new StartupEntry { Name = "Chat", Source = "Cartella utente", Location = Path.Combine(shortcutFolder, "Chat.lnk"), BackupPath = Path.Combine(shortcutFolder, "backup.lnk") };
+    File.WriteAllText(shortcut.BackupPath, "v1");
+    Check(StartupCatalog.Reapply(shortcut) == null, "Un collegamento ancora assente non viene toccato");
+    File.WriteAllText(shortcut.Location, "v1");
+    Check(StartupCatalog.Reapply(shortcut)!.Contains("di nuovo") && !File.Exists(shortcut.Location), "Un collegamento ricreato dall’app viene tolto di nuovo");
+    File.WriteAllText(shortcut.Location, "v2");
+    Check(StartupCatalog.Reapply(shortcut)!.Contains("comando nuovo") && File.ReadAllText(shortcut.BackupPath) == "v2" && !File.Exists(shortcut.Location), "Un collegamento modificato aggiorna la copia di ripristino");
+}
+finally { Directory.Delete(shortcutFolder, true); }
+
+var storeManifest = """
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5" xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10">
+ <Identity Name="SpotifyAB.SpotifyMusic" Publisher="CN=Test" Version="1.0.0.0"/>
+ <Properties><DisplayName>Spotify Music</DisplayName></Properties>
+ <Applications>
+  <Application Id="Spotify"><Extensions>
+   <uap5:Extension Category="windows.startupTask" Executable="Spotify.exe"><uap5:StartupTask TaskId="SpotifyStartupTask" Enabled="true" DisplayName="Spotify"/></uap5:Extension>
+  </Extensions></Application>
+  <Application Id="Helper"><Extensions>
+   <desktop:Extension Category="windows.startupTask" Executable="Helper.exe"><desktop:StartupTask TaskId="HelperTask" Enabled="false" DisplayName=""/></desktop:Extension>
+  </Extensions></Application>
+ </Applications>
+</Package>
+""";
+var storeTasks = StoreStartup.ParseManifest(storeManifest);
+Check(storeTasks.Count == 2 && storeTasks[0].TaskId == "SpotifyStartupTask" && storeTasks[0].AppId == "Spotify" && storeTasks[0].EnabledByDefault && !storeTasks[1].EnabledByDefault && storeTasks[1].DisplayName == "Spotify Music", "Le attività di avvio delle app Store vengono lette dal manifest");
+var storeFull = "SpotifyAB.SpotifyMusic_1.2.3.0_x64__zpdnekdrzrea0";
+Check(StoreStartup.FamilyName(storeFull) == "SpotifyAB.SpotifyMusic_zpdnekdrzrea0", "Nome della famiglia del pacchetto ricavato dal nome completo");
+Check(StoreStartup.IsEnabledState(null, true) && !StoreStartup.IsEnabledState(null, false) && StoreStartup.IsEnabledState(2, false) && !StoreStartup.IsEnabledState(1, true), "Stato effettivo: registro se presente, altrimenti valore del manifest");
+var storeEntry = StoreStartup.CreateEntry(storeFull, storeTasks[0], null);
+Check(storeEntry.CanManage && storeEntry.IsEnabled && storeEntry.Name == "Spotify" && storeEntry.Command == @"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "Le app Store sono gestibili e avviabili dalla sequenza");
+Check(!StoreStartup.CreateEntry(storeFull, storeTasks[0], 4).CanManage, "Le app Store gestite da policy restano in sola lettura");
+var storeItem = StartupCatalog.Prepare(storeEntry);
+Check(storeItem.Path.EndsWith("explorer.exe", StringComparison.OrdinalIgnoreCase) && storeItem.Arguments == storeEntry.Command, "Un’app Store nella sequenza si apre tramite shell:AppsFolder");
+var storeRoot = @"Software\AppAvvioTests\" + Guid.NewGuid().ToString("N");
+try
+{
+    StoreStartup.Disable(storeEntry, storeRoot);
+    Check(StoreStartup.ReadState(storeRoot, "SpotifyAB.SpotifyMusic_zpdnekdrzrea0", "SpotifyStartupTask") == 1, "Disattivazione come Gestione attività: l’app non può riattivarsi da sola");
+    Check(!StoreStartup.Reapply(storeEntry, storeRoot), "Un’app Store disattivata non viene toccata");
+    using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(storeRoot + @"\SpotifyAB.SpotifyMusic_zpdnekdrzrea0\SpotifyStartupTask", true)) key!.SetValue("State", 2);
+    Check(StoreStartup.Reapply(storeEntry, storeRoot) && StoreStartup.ReadState(storeRoot, "SpotifyAB.SpotifyMusic_zpdnekdrzrea0", "SpotifyStartupTask") == 1, "Un’app Store riattivata viene disattivata di nuovo");
+    StoreStartup.Restore(storeEntry, storeRoot);
+    Check(StoreStartup.ReadState(storeRoot, "SpotifyAB.SpotifyMusic_zpdnekdrzrea0", "SpotifyStartupTask") == null, "Il ripristino torna al valore predefinito dell’app");
+}
+finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(storeRoot, false); }
+
 var notes = UpdateService.FormatChangelog("""
 [
  {"draft":false,"prerelease":false,"tag_name":"v0.2.0","published_at":"2026-10-22T12:00:00Z","body":"Interfaccia e aggiornamenti"},

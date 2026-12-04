@@ -14,6 +14,9 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<LaunchItem> items = [];
     private readonly ObservableCollection<StartupEntry> windowsItems = [];
     private readonly List<StartupEntry> disabledStartup = [];
+    private readonly List<StartupCorrection> corrections = [];
+    private readonly HashSet<string> newStartup = [];
+    private List<string>? knownStartup;
     private readonly UpdateService updates = new();
     private readonly bool previewMode;
     private List<StartupEntry> snapshot = [];
@@ -42,7 +45,10 @@ public partial class MainWindow : Window
             var config = preview ? new Configuration() : SettingsStore.Load();
             foreach (var item in config.Items) items.Add(item);
             disabledStartup.AddRange(config.DisabledStartup);
+            corrections.AddRange(config.Corrections);
+            knownStartup = config.KnownStartup;
             QuietCheck.IsChecked = config.QuietStartup;
+            EnforceCheck.IsChecked = config.EnforceRules;
             LoginCheck.IsChecked = !preview && StartupService.IsRegistered();
             var cache = Path.Combine(SettingsStore.Folder, "changelog.txt");
             if (!preview && File.Exists(cache)) Changelog.Text = File.ReadAllText(cache);
@@ -54,6 +60,7 @@ public partial class MainWindow : Window
             SaveState.Text = "Impostazioni non caricate";
         }
         items.CollectionChanged += (_, _) => UpdateControls();
+        ShowCorrections();
         UpdateControls();
         if (!preview) Loaded += async (_, _) => { if (!scanCompleted && !loginStart) await RefreshCatalogAsync(); };
         Closing += OnClosing;
@@ -67,6 +74,7 @@ public partial class MainWindow : Window
             e.Cancel = MessageBox.Show(this, "Non riesco a salvare. Vuoi chiudere comunque? Le ultime modifiche potrebbero non essere conservate.", "Salvataggio non riuscito", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes;
             if (e.Cancel) return;
         }
+        EnforceRules(); // Leaves the next sign-in clean even if an app re-added itself during this session.
         running?.Cancel();
         closing = true;
     }
@@ -106,7 +114,8 @@ public partial class MainWindow : Window
         if (loadFailed) { StatusText.Text = "Le impostazioni non sono leggibili. Il salvataggio è bloccato per conservare i dati."; return false; }
         try
         {
-            SettingsStore.Save(new Configuration { Items = items.ToList(), DisabledStartup = disabledStartup.ToList(), Repository = UpdateService.Repository, QuietStartup = QuietCheck.IsChecked == true });
+            SettingsStore.Save(new Configuration { Items = items.ToList(), DisabledStartup = disabledStartup.ToList(), Repository = UpdateService.Repository, QuietStartup = QuietCheck.IsChecked == true,
+                EnforceRules = EnforceCheck.IsChecked == true, Corrections = corrections.ToList(), KnownStartup = knownStartup?.ToList() });
             saveFailed = false;
             SaveState.Text = "Tutte le modifiche sono salvate";
             return true;
@@ -239,6 +248,14 @@ public partial class MainWindow : Window
                 disabled.IsEnabled = false;
                 allWindowsItems.Add(disabled);
             }
+            // Originals of the apps in the sequence, so every startup app and its rule is in one list.
+            foreach (var original in items.Select(x => x.OriginalStartup).OfType<StartupEntry>().Where(o => !allWindowsItems.Any(x => x.Identity == o.Identity)))
+            {
+                var shown = (snapshot.FirstOrDefault(x => x.Identity == original.Identity) ?? original).Copy();
+                shown.IsEnabled = false;
+                allWindowsItems.Add(shown);
+            }
+            DetectNewStartup();
             FilterWindows(this, new RoutedEventArgs());
             WindowsStatus.ToolTip = scanPartial ? string.Join(Environment.NewLine, result.Warnings) : null;
             AuditCurrent();
@@ -263,9 +280,110 @@ public partial class MainWindow : Window
         UpdateControls();
     }
 
+    private LaunchItem? SequenceItemFor(StartupEntry entry) => items.FirstOrDefault(x => x.OriginalStartup?.Identity == entry.Identity);
+    private bool HasRule(StartupEntry entry) => SequenceItemFor(entry) != null || disabledStartup.Any(x => x.Identity == entry.Identity);
+    private string RuleLabel(StartupEntry entry)
+    {
+        if (SequenceItemFor(entry) is LaunchItem item) return entry.IsEnabled ? "Riattivata dall’app · da correggere" : "Nella sequenza · n. " + (items.IndexOf(item) + 1);
+        if (!entry.IsEnabled) return disabledStartup.Any(x => x.Identity == entry.Identity) ? "Disattivata da AppAvvio" : "Disattivata";
+        if (disabledStartup.Any(x => x.Identity == entry.Identity)) return "Riattivata dall’app · da correggere";
+        return newStartup.Contains(entry.Identity) ? "Nuova · lasciata a Windows" : "Lasciata a Windows";
+    }
+
+    // New entries are pointed out, never changed: the user decides what to do with them.
+    private void DetectNewStartup()
+    {
+        var enabled = snapshot.Where(x => x.IsEnabled).ToList();
+        if (knownStartup == null)
+        {
+            knownStartup = enabled.Select(x => x.Identity).Distinct().ToList();
+            SaveConfiguration();
+            return;
+        }
+        var fresh = enabled.Where(x => !knownStartup.Contains(x.Identity)).ToList();
+        if (fresh.Count == 0) return;
+        knownStartup.AddRange(fresh.Select(x => x.Identity).Distinct());
+        foreach (var entry in fresh) newStartup.Add(entry.Identity);
+        SaveConfiguration();
+        var names = fresh.Where(x => x.CanManage && !HasRule(x)).Select(x => x.Name).Distinct().ToList();
+        if (names.Count == 0) return;
+        var message = (names.Count == 1 ? "Nuova app nell’avvio di Windows: " : "Nuove app nell’avvio di Windows: ") + string.Join(", ", names)
+            + ". Apri Avvio di Windows per scegliere se disattivarla, metterla nella sequenza o lasciarla com’è.";
+        StatusText.Text = message;
+        NotifyProblem?.Invoke(message);
+    }
+
+    /// <summary>
+    /// Applies again the user's choices (disabled, or moved into the sequence) to apps that switched their own
+    /// startup back on. It only reads a few known entries, so it is fast enough to run before the sequence.
+    /// </summary>
+    public void EnforceRules()
+    {
+        if (previewMode || loadFailed || updateBusy || EnforceCheck.IsChecked != true) return;
+        var found = new List<StartupCorrection>();
+        var failures = new List<string>();
+        void Apply(StartupEntry entry, LaunchItem? item)
+        {
+            try
+            {
+                var oldCommand = entry.Command;
+                if (StartupCatalog.Reapply(entry) is not string detail) return;
+                if (item != null && oldCommand != entry.Command) FollowNewCommand(item, oldCommand, entry.Command);
+                found.Add(new StartupCorrection { When = DateTime.Now, Name = item?.Name ?? entry.Name, Detail = detail });
+            }
+            catch (Exception ex) { failures.Add((item?.Name ?? entry.Name) + ": " + ex.Message); }
+        }
+        foreach (var item in items.Where(x => x.OriginalStartup != null).ToList()) Apply(item.OriginalStartup!, item);
+        foreach (var entry in disabledStartup.ToList()) Apply(entry, null);
+        if (failures.Count > 0) StatusText.Text = "Non riesco a ridisattivare alcuni avvii. " + string.Join("; ", failures);
+        if (found.Count == 0) return;
+        var firstTime = found.Select(x => x.Name).Distinct().Where(name => !corrections.Any(x => x.Name == name)).ToList();
+        corrections.InsertRange(0, found);
+        if (corrections.Count > 30) corrections.RemoveRange(30, corrections.Count - 30);
+        SaveConfiguration();
+        ShowCorrections();
+        var names = found.Select(x => x.Name).Distinct().ToList();
+        var message = string.Join(", ", names) + (names.Count == 1 ? " aveva riattivato da sola" : " avevano riattivato da sole") + " il proprio avvio con Windows: AppAvvio l’ha disattivato di nuovo.";
+        if (failures.Count == 0) StatusText.Text = message;
+        // Only the first correction of an app is notified: apps such as Discord repeat it at every start.
+        if (firstTime.Count > 0)
+            NotifyProblem?.Invoke(message + " Succederà a ogni accesso finché l’opzione di avvio automatico resta attiva nell’app"
+                + (firstTime.Any(x => x.Contains("Discord", StringComparison.OrdinalIgnoreCase)) ? " (Discord: Impostazioni → Impostazioni di Windows → Apri Discord)." : "."));
+    }
+
+    // After an app update the startup command may point to a new path: the sequence follows it.
+    private static void FollowNewCommand(LaunchItem item, string oldCommand, string newCommand)
+    {
+        try
+        {
+            var (oldPath, oldArgs) = StartupCatalog.ParseCommand(oldCommand);
+            if (!string.Equals(Environment.ExpandEnvironmentVariables(item.Path), oldPath, StringComparison.OrdinalIgnoreCase) || item.Arguments.Trim() != oldArgs.Trim()) return;
+            (item.Path, item.Arguments) = StartupCatalog.ParseCommand(newCommand);
+            item.Refresh();
+        }
+        catch (InvalidDataException) { }
+    }
+
+    private void ShowCorrections()
+    {
+        if (CorrectionsText == null) return;
+        CorrectionsText.Visibility = corrections.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        CorrectionsText.Text = "Correzioni automatiche recenti:\n" + string.Join("\n", corrections.Take(3))
+            + "\nPer annullare, seleziona l’app e premi Riattiva avvio, oppure Torna all’avvio di Windows nella sequenza.";
+        CorrectionsText.ToolTip = string.Join(Environment.NewLine, corrections);
+    }
+
+    private void ToggleEnforce(object sender, RoutedEventArgs e)
+    {
+        if (!SaveConfiguration()) { EnforceCheck.IsChecked = EnforceCheck.IsChecked != true; return; }
+        StatusText.Text = EnforceCheck.IsChecked == true ? "A ogni accesso AppAvvio farà rispettare le tue scelte di avvio." : "AppAvvio non ridisattiverà più automaticamente gli avvii riattivati dalle app.";
+        if (EnforceCheck.IsChecked == true) { EnforceRules(); RefreshWindows(this, new RoutedEventArgs()); }
+    }
+
     private void FilterWindows(object sender, RoutedEventArgs e)
     {
         if (WindowsApps == null || ShowSystemCheck == null || WindowsSearch == null) return;
+        foreach (var entry in allWindowsItems) entry.RuleLabel = RuleLabel(entry);
         var selected = (WindowsApps.SelectedItem as StartupEntry)?.Identity;
         windowsItems.Clear();
         foreach (var item in allWindowsItems.Where(x => (ShowSystemCheck.IsChecked == true || x.CanManage) && x.Name.Contains(WindowsSearch.Text.Trim(), StringComparison.CurrentCultureIgnoreCase)))
@@ -278,10 +396,14 @@ public partial class MainWindow : Window
     {
         if (ToggleStartupButton == null || ImportButton == null) return;
         var entry = WindowsApps.SelectedItem as StartupEntry;
-        ImportButton.IsEnabled = CanEdit && !scanning && entry?.CanManage == true && entry.IsEnabled;
-        ToggleStartupButton.Content = entry?.IsEnabled == false ? "Riattiva avvio" : "Disattiva avvio";
-        ToggleStartupButton.IsEnabled = CanEdit && !scanning && entry?.CanManage == true && (entry.IsEnabled || disabledStartup.Any(x => x.Identity == entry.Identity));
-        ToggleStartupButton.ToolTip = entry?.CanManage == false ? entry.FriendlyDescription : "Cambia solo l’avvio automatico dell’app selezionata";
+        var inSequence = entry != null && SequenceItemFor(entry) != null;
+        var ruledDisabled = entry != null && disabledStartup.Any(x => x.Identity == entry.Identity);
+        ImportButton.IsEnabled = CanEdit && !scanning && entry?.CanManage == true && entry.IsEnabled && !inSequence && !ruledDisabled;
+        ToggleStartupButton.Content = entry?.IsEnabled == false || ruledDisabled ? "Riattiva avvio" : "Disattiva avvio";
+        ToggleStartupButton.IsEnabled = CanEdit && !scanning && entry?.CanManage == true && !inSequence && (entry.IsEnabled || ruledDisabled);
+        ToggleStartupButton.ToolTip = entry?.CanManage == false ? entry.FriendlyDescription
+            : inSequence ? "Questa app è nella sequenza: per restituirla a Windows usa Torna all’avvio di Windows nella pagina La tua sequenza."
+            : "Cambia solo l’avvio automatico dell’app selezionata";
     }
     private void ImportSelected(object sender, RoutedEventArgs e)
     {
@@ -319,7 +441,8 @@ public partial class MainWindow : Window
         if (!CanEdit || scanning || WindowsApps.SelectedItem is not StartupEntry entry || !entry.CanManage || !SaveConfiguration()) return;
         try
         {
-            if (entry.IsEnabled)
+            var ruled = disabledStartup.FirstOrDefault(x => x.Identity == entry.Identity);
+            if (entry.IsEnabled && ruled == null)
             {
                 if (entry.Source == "Cartella utente") StartupCatalog.BackupShortcut(entry);
                 var previous = disabledStartup.FirstOrDefault(x => x.Identity == entry.Identity);
@@ -343,8 +466,9 @@ public partial class MainWindow : Window
             }
             else
             {
-                var backup = disabledStartup.FirstOrDefault(x => x.Identity == entry.Identity) ?? throw new InvalidOperationException("Usa le impostazioni di Windows per riattivare questa voce.");
-                StartupCatalog.Restore(backup);
+                var backup = ruled ?? throw new InvalidOperationException("Usa le impostazioni di Windows per riattivare questa voce.");
+                // An app that already switched itself back on only needs the rule removed.
+                if (!entry.IsEnabled) StartupCatalog.Restore(backup);
                 disabledStartup.Remove(backup);
                 if (!SaveConfiguration()) { disabledStartup.Add(backup); return; }
                 StatusText.Text = entry.Name + " si aprirà di nuovo con Windows.";
@@ -396,12 +520,16 @@ public partial class MainWindow : Window
     {
         if (loadFailed || closing) return;
         loginStart = true;
+        // Known entries first: a quick check that often wins the race against Windows opening them.
+        EnforceRules();
         // The apps start right away. The check of Windows startup entries (registry, folders and the
         // whole Task Scheduler) is slow while the PC is still signing in, so it runs afterwards:
         // at the end of the sequence, or after one minute if the sequence contains long waits.
         var sequence = RunSequence();
-        await Task.WhenAny(sequence, Task.Delay(TimeSpan.FromMinutes(1)));
+        // Apps such as Discord re-add their entry a few seconds after starting: leave them time to do it.
+        await Task.WhenAll(Task.WhenAny(sequence, Task.Delay(TimeSpan.FromMinutes(1))), Task.Delay(TimeSpan.FromSeconds(45)));
         if (closing) return;
+        EnforceRules();
         await RefreshCatalogAsync();
         var returned = ReturnedToWindows();
         if (returned.Length > 0) NotifyProblem?.Invoke(returned);

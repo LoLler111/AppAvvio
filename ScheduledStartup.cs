@@ -116,6 +116,32 @@ public static class ScheduledStartup
         finally { Release(task); Release(folder); Release(service); }
     }
 
+    /// <summary>Disables the task again if it is enabled. Null: nothing to do; true: the definition had changed and is now the backup.</summary>
+    public static bool? Reapply(StartupEntry entry)
+    {
+        dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!)!;
+        object? folder = null;
+        object? task = null;
+        try
+        {
+            service.Connect();
+            folder = service.GetFolder("\\");
+            try { task = ((dynamic)folder).GetTask(entry.Location); }
+            catch (Exception ex) when (NotFound(ex)) { return null; }
+            if (!(bool)((dynamic)task!).Enabled) return null;
+            var xml = (string)((dynamic)task).Xml;
+            var changed = !SameDefinition(entry.TaskXml, xml);
+            if (changed)
+            {
+                entry.TaskXml = xml;
+                if (Parse(entry.Name, entry.Location, xml, CurrentSid.Value) is StartupEntry current) { entry.Command = current.Command; entry.WorkingDirectory = current.WorkingDirectory; }
+            }
+            ((dynamic)task).Enabled = false;
+            return changed;
+        }
+        finally { Release(task); Release(folder); Release(service); }
+    }
+
     // AppAvvio's own logon task. Task names are machine-wide, so the user's SID keeps them separate.
     private static readonly Lazy<string> CurrentSid = new(() => WindowsIdentity.GetCurrent().User!.Value);
     public static string OwnTaskName => "AppAvvio-" + CurrentSid.Value;

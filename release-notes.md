@@ -1,10 +1,11 @@
 ## Novità
-- All’accesso AppAvvio parte subito tramite Utilità di pianificazione, senza attendere il ritardo con cui Windows apre le altre app di avvio. Le registrazioni esistenti vengono convertite automaticamente.
-- Le app della sequenza vengono aperte prima del controllo degli avvii di Windows, che ora segue a fine sequenza o dopo un minuto.
-- Avviso dedicato quando un’app (per esempio Discord) si riaggiunge da sola all’avvio di Windows, con le indicazioni per disattivarlo.
-- Le app aperte da AppAvvio mantengono la priorità normale.
-- Avvio di AppAvvio più rapido grazie alla compilazione anticipata.
-- La disinstallazione rimuove anche l’avvio automatico di AppAvvio.
+- Una scelta per ogni app di avvio: nella sequenza, disattivata o lasciata a Windows, visibile nella pagina Avvio di Windows.
+- Le tue scelte restano valide: a ogni accesso AppAvvio ridisattiva le app che hanno riattivato da sole il proprio avvio (per esempio Discord), poi di nuovo dopo l’avvio delle app e alla disconnessione. L’opzione si trova in Opzioni.
+- Elenco delle correzioni automatiche recenti, con notifica alla prima correzione di ogni app e possibilità di annullare con Riattiva avvio.
+- Se un aggiornamento cambia il comando di avvio di un’app, AppAvvio conserva il nuovo comando e la sequenza segue il nuovo percorso.
+- Avviso quando compaiono nuove app nell’avvio di Windows, senza modificarle.
+- App del Microsoft Store (per esempio Spotify o il nuovo Teams) elencate, disattivabili e utilizzabili nella sequenza.
+- Le voci di sistema restano in sola lettura.
 
 ## Compatibilità
-Le impostazioni precedenti vengono conservate. Se l’attività pianificata non può essere creata, AppAvvio continua a usare l’avvio dal registro.
+Le impostazioni precedenti vengono conservate. Al primo controllo le app già presenti vengono registrate come conosciute, senza avvisi.

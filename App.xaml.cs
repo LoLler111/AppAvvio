@@ -45,6 +45,7 @@ public partial class App : Application
             window.WindowState = WindowState.Normal;
             window.Activate();
         }
+        SessionEnding += (_, _) => window.EnforceRules(); // Sign-out or shutdown: keep the next sign-in clean.
         activationWait = ThreadPool.RegisterWaitForSingleObject(activation, (_, _) => Dispatcher.BeginInvoke((Action)OpenWindow), null, Timeout.Infinite, false);
         try
         {

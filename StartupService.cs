@@ -85,7 +85,8 @@ public static class StartupService
                 token.ThrowIfCancellationRequested();
                 var path = Environment.ExpandEnvironmentVariables(item.Path);
                 if (!File.Exists(path)) { item.Status = "File non trovato"; continue; }
-                if (System.IO.Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase) && IsRunning(path))
+                // explorer.exe opens Store apps (shell:AppsFolder) and is always running, so it is not checked.
+                if (System.IO.Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase) && !System.IO.Path.GetFileName(path).Equals("explorer.exe", StringComparison.OrdinalIgnoreCase) && IsRunning(path))
                 { item.Status = "Già in esecuzione"; continue; }
                 using var process = Process.Start(new ProcessStartInfo(path, item.Arguments)
                 { UseShellExecute = true, WorkingDirectory = string.IsNullOrWhiteSpace(item.WorkingDirectory) ? System.IO.Path.GetDirectoryName(path)! : Environment.ExpandEnvironmentVariables(item.WorkingDirectory) });

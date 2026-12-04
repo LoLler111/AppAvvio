@@ -38,6 +38,19 @@ public sealed class Configuration
     public List<LaunchItem> Items { get; set; } = [];
     public List<StartupEntry> DisabledStartup { get; set; } = [];
     public string Repository { get; set; } = "";
+    /// <summary>Re-apply the user's choices at every sign-in when an app re-adds its own startup.</summary>
+    public bool EnforceRules { get; set; } = true;
+    public List<StartupCorrection> Corrections { get; set; } = [];
+    /// <summary>Startup entries already seen, to point out new ones. Null until the first scan.</summary>
+    public List<string>? KnownStartup { get; set; }
+}
+
+public sealed class StartupCorrection
+{
+    public DateTime When { get; set; }
+    public string Name { get; set; } = "";
+    public string Detail { get; set; } = "";
+    public override string ToString() => $"{When:dd'/'MM HH:mm} · {Name} · {Detail}";
 }
 
 public static class SettingsStore
@@ -49,6 +62,7 @@ public static class SettingsStore
         var path = filePath ?? FilePath;
         var config = File.Exists(path) ? JsonSerializer.Deserialize<Configuration>(File.ReadAllText(path)) ?? throw new InvalidDataException("Configurazione vuota.") : new();
         Validate(config);
+        config.Corrections ??= [];
         return config;
     }
     private static void Validate(Configuration config)
