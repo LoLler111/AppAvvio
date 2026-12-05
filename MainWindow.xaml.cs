@@ -23,7 +23,7 @@ public partial class MainWindow : Window
     private readonly bool previewMode;
     private List<StartupEntry> snapshot = [];
     private List<StartupEntry> allWindowsItems = [];
-    private bool scanPartial = true, scanning, scanCompleted, loadFailed, saveFailed, updateBusy, closing, loginStart;
+    private bool scanPartial = true, scanning, scanCompleted, loadFailed, saveFailed, updateBusy, closing, loginStart, sessionEnding;
     private CancellationTokenSource? running;
     private UpdateInfo? availableUpdate;
     private Point dragOrigin;
@@ -79,6 +79,7 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (sessionEnding) { running?.Cancel(); closing = true; return; } // Already checked, and Windows must not be kept waiting.
         if (updateBusy) { e.Cancel = true; StatusText.Text = "Attendi il completamento dell’aggiornamento."; return; }
         if (saveFailed && !SaveConfiguration())
         {
@@ -342,22 +343,39 @@ public partial class MainWindow : Window
     /// </summary>
     public void EnforceRules()
     {
-        if (previewMode || loadFailed || updateBusy || EnforceCheck.IsChecked != true) return;
-        var found = new List<StartupCorrection>();
-        var failures = new List<string>();
-        void Apply(StartupEntry entry, LaunchItem? item)
+        if (RulesToEnforce() is { } rules) RecordRuleCheck(ReapplyRules(rules), notify: true);
+    }
+
+    private sealed record RuleCheck(List<StartupCorrection> Found, List<string> Failures, List<(LaunchItem Item, string OldCommand, string NewCommand)> Moved);
+
+    private List<(StartupEntry Entry, LaunchItem? Item)>? RulesToEnforce()
+    {
+        if (previewMode || loadFailed || updateBusy || EnforceCheck.IsChecked != true) return null;
+        return [.. items.Where(x => x.OriginalStartup != null).Select(x => (x.OriginalStartup!, (LaunchItem?)x)), .. disabledStartup.Select(x => (x, (LaunchItem?)null))];
+    }
+
+    // Only registry, files and Task Scheduler: it can run off the UI thread.
+    private static RuleCheck ReapplyRules(List<(StartupEntry Entry, LaunchItem? Item)> rules)
+    {
+        var check = new RuleCheck([], [], []);
+        foreach (var (entry, item) in rules)
         {
             try
             {
                 var oldCommand = entry.Command;
-                if (StartupCatalog.Reapply(entry) is not string detail) return;
-                if (item != null && oldCommand != entry.Command) FollowNewCommand(item, oldCommand, entry.Command);
-                found.Add(new StartupCorrection { When = DateTime.Now, Name = item?.Name ?? entry.Name, Detail = detail });
+                if (StartupCatalog.Reapply(entry) is not string detail) continue;
+                if (item != null && oldCommand != entry.Command) check.Moved.Add((item, oldCommand, entry.Command));
+                check.Found.Add(new StartupCorrection { When = DateTime.Now, Name = item?.Name ?? entry.Name, Detail = detail });
             }
-            catch (Exception ex) { failures.Add((item?.Name ?? entry.Name) + ": " + ex.Message); }
+            catch (Exception ex) { check.Failures.Add((item?.Name ?? entry.Name) + ": " + ex.Message); }
         }
-        foreach (var item in items.Where(x => x.OriginalStartup != null).ToList()) Apply(item.OriginalStartup!, item);
-        foreach (var entry in disabledStartup.ToList()) Apply(entry, null);
+        return check;
+    }
+
+    private void RecordRuleCheck(RuleCheck check, bool notify)
+    {
+        var (found, failures, moved) = check;
+        foreach (var (item, oldCommand, newCommand) in moved) FollowNewCommand(item, oldCommand, newCommand);
         if (failures.Count > 0) StatusText.Text = "Non riesco a ridisattivare alcuni avvii. " + string.Join("; ", failures);
         foreach (var failure in failures) Log("ERR", failure, save: false);
         foreach (var correction in found) Log("FIX", correction.Name + " · " + correction.Detail, save: false);
@@ -372,10 +390,35 @@ public partial class MainWindow : Window
         var message = string.Join(", ", names) + (names.Count == 1 ? " aveva riattivato da sola" : " avevano riattivato da sole") + " il proprio avvio con Windows: AppAvvio l’ha disattivato di nuovo.";
         if (failures.Count == 0) StatusText.Text = message;
         // Only the first correction of an app is notified: apps such as Discord repeat it at every start.
-        if (firstTime.Count > 0)
+        if (notify && firstTime.Count > 0)
             NotifyProblem?.Invoke(message + " Succederà a ogni accesso finché l’opzione di avvio automatico resta attiva nell’app"
                 + (firstTime.Any(x => x.Contains("Discord", StringComparison.OrdinalIgnoreCase)) ? " (Discord: Impostazioni → Impostazioni di Windows → Apri Discord)." : "."));
     }
+
+    /// <summary>
+    /// Sign-out or shutdown: one last check keeps the next sign-in clean. Windows waits only a few seconds
+    /// for the answer, and while the UI thread is busy it lists AppAvvio as an app without a name that
+    /// prevents the shutdown. So the check runs in the background with a time limit, and the window then
+    /// closes without repeating it or asking anything.
+    /// </summary>
+    public void PrepareForSessionEnd()
+    {
+        if (sessionEnding) return;
+        sessionEnding = true;
+        running?.Cancel();
+        try
+        {
+            if (RulesToEnforce() is { Count: > 0 } rules)
+            {
+                var check = Task.Run(() => ReapplyRules(rules));
+                // The registry changes stay even past the limit; only the record of the corrections is lost.
+                if (check.Wait(SessionEndBudget)) RecordRuleCheck(check.Result, notify: false);
+            }
+            if (saveFailed) SaveConfiguration();
+        }
+        catch { }
+    }
+    private static readonly TimeSpan SessionEndBudget = TimeSpan.FromSeconds(2.5);
 
     // After an app update the startup command may point to a new path: the sequence follows it.
     private static void FollowNewCommand(LaunchItem item, string oldCommand, string newCommand)
