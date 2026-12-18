@@ -145,25 +145,59 @@ public static class StartupService
     private static extern IntPtr FindWindow(string className, string? windowName);
 
     /// <summary>
-    /// True only when Windows says the session is locked (WTSSessionInfoEx, SessionFlags = WTS_SESSIONSTATE_LOCK).
-    /// When the state cannot be read the session counts as unlocked, so the sequence is never held back forever.
+    /// True only when Windows says the session is locked and the desktop cannot be used: a wrong answer from
+    /// either check must never hold the sequence back forever. When the state cannot be read the session
+    /// counts as unlocked.
     /// </summary>
-    private static bool SessionLocked()
+    private static bool SessionLocked() => WtsSessionLocked() && !InputDesktopAvailable();
+
+    private static bool WtsSessionLocked()
     {
-        const int WTSSessionInfoEx = 25, WTS_SESSIONSTATE_LOCK = 0;
+        const int WTSSessionInfoEx = 25;
         try
         {
             if (!WTSQuerySessionInformation(IntPtr.Zero, -1, WTSSessionInfoEx, out var buffer, out var bytes)) return false;
             try
             {
-                // WTSINFOEXW: Level (DWORD), then WTSINFOEX_LEVEL1_W: SessionId, SessionState, SessionFlags.
-                return bytes >= 16 && System.Runtime.InteropServices.Marshal.ReadInt32(buffer, 0) == 1
-                    && System.Runtime.InteropServices.Marshal.ReadInt32(buffer, 12) == WTS_SESSIONSTATE_LOCK;
+                var data = new byte[Math.Max(0, Math.Min(bytes, 64))];
+                System.Runtime.InteropServices.Marshal.Copy(buffer, data, 0, data.Length);
+                return IsLockedSessionInfo(data);
             }
             finally { WTSFreeMemory(buffer); }
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return false; }
     }
+
+    /// <summary>
+    /// Reads SessionFlags from a WTSINFOEXW buffer. WTSINFOEXW is Level (DWORD) and then the WTSINFOEX_LEVEL1_W
+    /// union, which holds LARGE_INTEGER fields and so starts at offset 8, not 4: SessionId at 8, SessionState
+    /// at 12 (WTSActive = 0 for a session in use), SessionFlags at 16 (WTS_SESSIONSTATE_LOCK = 0, UNLOCK = 1).
+    /// </summary>
+    public static bool IsLockedSessionInfo(byte[] data)
+    {
+        const int WTS_SESSIONSTATE_LOCK = 0;
+        return data.Length >= 20 && BitConverter.ToInt32(data, 0) == 1 && BitConverter.ToInt32(data, 16) == WTS_SESSIONSTATE_LOCK;
+    }
+
+    // While the PC is locked the input desktop is Winlogon's secure desktop, which a user app cannot switch to.
+    private static bool InputDesktopAvailable()
+    {
+        const uint DESKTOP_SWITCHDESKTOP = 0x0100;
+        try
+        {
+            var desktop = OpenInputDesktop(0, false, DESKTOP_SWITCHDESKTOP);
+            if (desktop == IntPtr.Zero) return false;
+            try { return SwitchDesktop(desktop); }
+            finally { CloseDesktop(desktop); }
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return true; }
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SwitchDesktop(IntPtr desktop);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool CloseDesktop(IntPtr desktop);
     [System.Runtime.InteropServices.DllImport("wtsapi32.dll", EntryPoint = "WTSQuerySessionInformationW", SetLastError = true)]
     private static extern bool WTSQuerySessionInformation(IntPtr server, int sessionId, int infoClass, out IntPtr buffer, out int bytes);
     [System.Runtime.InteropServices.DllImport("wtsapi32.dll")]
