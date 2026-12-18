@@ -501,7 +501,10 @@ public partial class MainWindow : Window
     private void ImportSelected(object sender, RoutedEventArgs e)
     {
         if (!CanEdit || scanning || WindowsApps.SelectedItem is not StartupEntry entry || !entry.IsEnabled || !entry.CanManage || !SaveConfiguration()) return;
-        if (MessageBox.Show(this, "AppAvvio aprirà questa app al posto di Windows, rispettando l’ordine e l’attesa della sequenza. Verrà attivato anche l’avvio automatico di AppAvvio.", "Sposta " + entry.Name, MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
+        var store = entry.Source == StoreStartup.Source;
+        if (MessageBox.Show(this, "AppAvvio aprirà questa app al posto di Windows, rispettando l’ordine e l’attesa della sequenza. Verrà attivato anche l’avvio automatico di AppAvvio."
+                + (store ? "\n\n" + StoreStartup.SequenceWarning : ""),
+            "Sposta " + entry.Name, MessageBoxButton.OKCancel, store ? MessageBoxImage.Warning : MessageBoxImage.Information) != MessageBoxResult.OK) return;
         LaunchItem? item = null;
         bool originalDisabled = false;
         try
@@ -822,6 +825,8 @@ public partial class MainWindow : Window
         if (entry.IsEnabled) { ImportSelected(this, new RoutedEventArgs()); return; }
         if (ruled == null) { StatusText.Text = entry.Name + " è stata disattivata dalle impostazioni di Windows. Riattivala lì, poi mettila nella sequenza."; return; }
         // Already disabled by AppAvvio: the rule moves into the sequence, the backup becomes the original.
+        if (entry.Source == StoreStartup.Source && MessageBox.Show(this, StoreStartup.SequenceWarning, "Sposta " + entry.Name,
+            MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         LaunchItem? item = null;
         try
         {
