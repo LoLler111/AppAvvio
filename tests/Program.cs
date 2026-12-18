@@ -58,8 +58,11 @@ if (File.Exists(whoami))
     var lockStatuses = new List<string>();
     locked.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LaunchItem.Status)) lockStatuses.Add(locked.Status); };
     await Task.Delay(1000); // The whoami opened above must have ended, or it would be skipped as already running.
-    await StartupService.RunAsync([locked], CancellationToken.None, () => true, () => ++lockChecks <= 3);
+    var lockLog = new List<string>();
+    await StartupService.RunAsync([locked], CancellationToken.None, () => true, () => ++lockChecks <= 3, lockLog.Add);
     Check(lockChecks > 3 && lockStatuses.Contains("In attesa dello sblocco del PC") && locked.Status.StartsWith("Avviata"), "Con il PC bloccato dopo un riavvio le app aspettano lo sblocco");
+    Check(lockLog.Count == 2 && lockLog[0].StartsWith("controllo prima delle app · sessione ") && lockLog[0].Contains(" · desktop ") && lockLog[0].Contains(" · barra ")
+        && lockLog[1].StartsWith("attesa sblocco del PC") && lockLog[1].Contains("stato della sessione"), "Il registro annota cosa ha visto AppAvvio e quanto ha aspettato lo sblocco");
 }
 // WTSINFOEXW as Windows returns it for a session in use (SessionState WTSActive = 0) and unlocked or locked.
 static byte[] SessionInfo(int flags)
@@ -74,6 +77,8 @@ static byte[] SessionInfo(int flags)
 Check(!StartupService.IsLockedSessionInfo(SessionInfo(1)), "Un PC sbloccato e in uso non risulta bloccato (la sequenza non resta ferma)");
 Check(StartupService.IsLockedSessionInfo(SessionInfo(0)), "Un PC bloccato risulta bloccato");
 Check(!StartupService.IsLockedSessionInfo(SessionInfo(-1)) && !StartupService.IsLockedSessionInfo([]), "Uno stato sconosciuto non blocca la sequenza");
+Check(StartupService.ReadSessionFlags(SessionInfo(1)) == 1 && StartupService.ReadSessionFlags([]) == null, "Lo stato grezzo della sessione è leggibile per il registro");
+Console.WriteLine("INFO: " + StartupService.DescribeDesktop());
 var storageFolder = Path.Combine(Path.GetTempPath(), "AppAvvioUxTest-" + Guid.NewGuid().ToString("N"));
 var storagePath = Path.Combine(storageFolder, "settings.json");
 try
