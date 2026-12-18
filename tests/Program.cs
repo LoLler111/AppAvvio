@@ -43,9 +43,10 @@ if (File.Exists(whoami))
     early.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LaunchItem.Status)) taskbarStatuses.Add(early.Status); };
     await StartupService.RunAsync([early], CancellationToken.None, () => ++checks > 3);
     Check(checks > 3 && taskbarStatuses.Contains("In attesa della barra delle applicazioni") && early.Status.StartsWith("Avviata"), "All’accesso le app aspettano la barra delle applicazioni (icone nell’area di notifica)");
-    var blocked = new LaunchItem { Path = whoami };
+    // Another program: the whoami opened above may still be running and would be skipped.
+    var blocked = new LaunchItem { Path = Path.Combine(Environment.SystemDirectory, "hostname.exe") };
     using var taskbarCancel = new CancellationTokenSource(300);
-    try { await StartupService.RunAsync([blocked], taskbarCancel.Token, () => false); throw new Exception("Attesa della barra non annullata"); }
+    try { await StartupService.RunAsync([blocked], taskbarCancel.Token, () => false); throw new Exception("Attesa della barra non annullata: " + blocked.Status); }
     catch (OperationCanceledException) { }
     Check(blocked.Status == "Annullato", "L’attesa della barra delle applicazioni può essere annullata");
 }
