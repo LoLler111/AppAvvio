@@ -41,14 +41,25 @@ if (File.Exists(whoami))
     var early = new LaunchItem { Path = whoami };
     var taskbarStatuses = new List<string>();
     early.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LaunchItem.Status)) taskbarStatuses.Add(early.Status); };
-    await StartupService.RunAsync([early], CancellationToken.None, () => ++checks > 3);
+    await StartupService.RunAsync([early], CancellationToken.None, () => ++checks > 3, () => false);
     Check(checks > 3 && taskbarStatuses.Contains("In attesa della barra delle applicazioni") && early.Status.StartsWith("Avviata"), "All’accesso le app aspettano la barra delle applicazioni (icone nell’area di notifica)");
     // Another program: the whoami opened above may still be running and would be skipped.
     var blocked = new LaunchItem { Path = Path.Combine(Environment.SystemDirectory, "hostname.exe") };
     using var taskbarCancel = new CancellationTokenSource(300);
-    try { await StartupService.RunAsync([blocked], taskbarCancel.Token, () => false); throw new Exception("Attesa della barra non annullata: " + blocked.Status); }
+    try { await StartupService.RunAsync([blocked], taskbarCancel.Token, () => false, () => false); throw new Exception("Attesa della barra non annullata: " + blocked.Status); }
     catch (OperationCanceledException) { }
     Check(blocked.Status == "Annullato", "L’attesa della barra delle applicazioni può essere annullata");
+}
+if (File.Exists(whoami))
+{
+    // After a restart Windows may sign in by itself behind the lock screen: the apps wait for the unlock.
+    var lockChecks = 0;
+    var locked = new LaunchItem { Path = Path.Combine(Environment.SystemDirectory, "whoami.exe") };
+    var lockStatuses = new List<string>();
+    locked.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LaunchItem.Status)) lockStatuses.Add(locked.Status); };
+    await Task.Delay(1000); // The whoami opened above must have ended, or it would be skipped as already running.
+    await StartupService.RunAsync([locked], CancellationToken.None, () => true, () => ++lockChecks <= 3);
+    Check(lockChecks > 3 && lockStatuses.Contains("In attesa dello sblocco del PC") && locked.Status.StartsWith("Avviata"), "Con il PC bloccato dopo un riavvio le app aspettano lo sblocco");
 }
 var storageFolder = Path.Combine(Path.GetTempPath(), "AppAvvioUxTest-" + Guid.NewGuid().ToString("N"));
 var storagePath = Path.Combine(storageFolder, "settings.json");

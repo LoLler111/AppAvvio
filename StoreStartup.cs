@@ -18,6 +18,13 @@ public static class StoreStartup
 
     public sealed record ManifestTask(string PackageName, string DisplayName, string AppId, string TaskId, bool EnabledByDefault);
 
+    /// <summary>
+    /// Shown before a Store app moves into the sequence. Windows starts these apps at sign-in as a startup
+    /// task, and many then stay hidden; AppAvvio can only open them as a normal launch (shell:AppsFolder),
+    /// the same as the Start menu, and there is no public way to start them as a startup task.
+    /// </summary>
+    public const string SequenceWarning = "Attenzione: è un’app del Microsoft Store. Quando la avvia Windows all’accesso, l’app sa di partire in automatico e spesso resta nascosta. AppAvvio può aprirla solo come se la aprissi tu dal menu Start, quindi potrebbe mostrare la sua finestra a ogni accesso. Se succede, scegli Windows sulla sua riga per ridarle il suo avvio.";
+
     public static List<ManifestTask> ParseManifest(string xml)
     {
         var root = XDocument.Parse(xml).Root!;
