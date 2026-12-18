@@ -591,7 +591,8 @@ public partial class MainWindow : Window
         try
         {
             StatusText.Text = "Sto avviando le tue app…";
-            await StartupService.RunAsync(items.ToList(), running.Token);
+            // At sign-in, record what the checks before the apps saw, to explain a sequence that started too early or late.
+            await StartupService.RunAsync(items.ToList(), running.Token, log: loginStart ? message => Log("RUN", message) : null);
             var failures = items.Count(x => x.Enabled && (x.Status == "File non trovato" || x.Status.StartsWith("Errore:")));
             StatusText.Text = failures == 0 ? "Sequenza completata." : $"Sequenza completata: {failures} app non avviate. Controlla la colonna Esito.";
             if (failures > 0) NotifyProblem?.Invoke(StatusText.Text);

@@ -1,2 +1,5 @@
 ## Correzioni
-- Con la 0.7.3 la sequenza poteva restare ferma su “Sto avviando le tue app”: AppAvvio credeva che il PC fosse bloccato anche quando era sbloccato e aspettava lo sblocco all’infinito. Ora riconosce correttamente il PC sbloccato e, per sicurezza, controlla anche il desktop, così la sequenza non resta più ferma. Se il PC è davvero bloccato dopo un riavvio, le app partono quando lo sblocchi.
+- Dopo un riavvio con il PC ancora sulla schermata di blocco, la 0.7.4 apriva le app senza aspettare lo sblocco. Ora la sequenza aspetta davvero che tu sblocchi il PC e riparte appena Windows segnala lo sblocco.
+
+## Novità
+- A ogni accesso il registro attività annota cosa ha visto AppAvvio prima di aprire le app (PC bloccato o sbloccato, barra delle applicazioni presente o no) e quanto ha aspettato. Se l’avvio non si comporta come previsto, il registro aiuta a capire perché.

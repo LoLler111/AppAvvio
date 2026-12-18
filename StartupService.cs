@@ -75,13 +75,15 @@ public static class StartupService
     ///   <see cref="TaskbarWaitLimit"/>);
     /// - after a restart Windows can sign in by itself and show the lock screen ("Use my sign-in info to
     ///   automatically finish setting up"): the logon task runs behind it, so the sequence waits for the
-    ///   unlock, with no limit, as Windows does for the apps of its own startup.
+    ///   unlock, with no limit, as Windows does for the apps of its own startup. The wait ends when the
+    ///   session state says unlocked or when Windows reports the unlock (SessionSwitch), whichever comes first.
+    /// At sign-in what AppAvvio saw and how long it waited go to the activity log.
     /// </summary>
     public static readonly TimeSpan TaskbarWaitLimit = TimeSpan.FromSeconds(90);
     // A short margin after the wait, while Explorer finishes preparing the notification area.
     private static readonly TimeSpan DesktopSettle = TimeSpan.FromSeconds(2);
 
-    public static async Task RunAsync(IEnumerable<LaunchItem> items, CancellationToken token, Func<bool>? taskbarReady = null, Func<bool>? sessionLocked = null)
+    public static async Task RunAsync(IEnumerable<LaunchItem> items, CancellationToken token, Func<bool>? taskbarReady = null, Func<bool>? sessionLocked = null, Action<string>? log = null)
     {
         taskbarReady ??= TaskbarExists;
         sessionLocked ??= SessionLocked;
@@ -110,7 +112,7 @@ public static class StartupService
                 { item.Status = "Già in esecuzione"; continue; }
                 if (!taskbarChecked)
                 {
-                    await WaitForDesktopAsync(item, taskbarReady, sessionLocked, token);
+                    await WaitForDesktopAsync(item, taskbarReady, sessionLocked, log, token);
                     taskbarChecked = true;
                 }
                 using var process = Process.Start(new ProcessStartInfo(path, item.Arguments)
@@ -122,14 +124,24 @@ public static class StartupService
             catch (Exception ex) { item.Status = "Errore: " + ex.Message; }
         }
     }
-    private static async Task WaitForDesktopAsync(LaunchItem item, Func<bool> taskbarReady, Func<bool> sessionLocked, CancellationToken token)
+    private static async Task WaitForDesktopAsync(LaunchItem item, Func<bool> taskbarReady, Func<bool> sessionLocked, Action<string>? log, CancellationToken token)
     {
+        log?.Invoke("controllo prima delle app · " + DescribeDesktop());
         var waited = false;
         if (sessionLocked())
         {
             waited = true;
+            var wait = Stopwatch.StartNew();
             item.Status = "In attesa dello sblocco del PC";
-            while (sessionLocked()) await Task.Delay(500, token);
+            var unlocks = Volatile.Read(ref unlockEvents);
+            EnsureUnlockListener();
+            var byEvent = false;
+            while (sessionLocked())
+            {
+                if (Volatile.Read(ref unlockEvents) != unlocks) { byEvent = true; break; }
+                await Task.Delay(500, token);
+            }
+            log?.Invoke($"attesa sblocco del PC {wait.Elapsed.TotalSeconds:0} s · fine: " + (byEvent ? "evento di sblocco di Windows" : "stato della sessione"));
         }
         if (!taskbarReady())
         {
@@ -137,35 +149,59 @@ public static class StartupService
             var wait = Stopwatch.StartNew();
             item.Status = "In attesa della barra delle applicazioni";
             while (!taskbarReady() && wait.Elapsed < TaskbarWaitLimit) await Task.Delay(250, token);
+            log?.Invoke($"attesa barra delle applicazioni {wait.Elapsed.TotalSeconds:0.0} s" + (wait.Elapsed >= TaskbarWaitLimit ? " · limite raggiunto" : ""));
         }
         if (waited) await Task.Delay(DesktopSettle, token);
+    }
+
+    // Counts the unlocks Windows reports; a wait compares the count, so an unlock always ends it.
+    private static int unlockEvents;
+    private static int unlockListener;
+    private static void EnsureUnlockListener()
+    {
+        if (Interlocked.Exchange(ref unlockListener, 1) == 1) return;
+        try
+        {
+            SystemEvents.SessionSwitch += (_, e) => { if (e.Reason == SessionSwitchReason.SessionUnlock) Interlocked.Increment(ref unlockEvents); };
+        }
+        catch (Exception) { unlockListener = 0; } // Without the event the session state still ends the wait.
+    }
+
+    /// <summary>What the checks see, for the activity log: session lock state (raw SessionFlags), desktop and taskbar.</summary>
+    public static string DescribeDesktop()
+    {
+        var flags = WtsSessionFlags();
+        var session = flags switch { 0 => "bloccata", 1 => "sbloccata", null => "stato non disponibile", _ => $"stato sconosciuto ({flags})" };
+        return "sessione " + session + " · desktop " + (InputDesktopAvailable() ? "disponibile" : "non disponibile") + " · barra " + (TaskbarExists() ? "presente" : "assente");
     }
     private static bool TaskbarExists() => FindWindow("Shell_TrayWnd", null) != IntPtr.Zero;
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern IntPtr FindWindow(string className, string? windowName);
 
     /// <summary>
-    /// True only when Windows says the session is locked and the desktop cannot be used: a wrong answer from
-    /// either check must never hold the sequence back forever. When the state cannot be read the session
-    /// counts as unlocked.
+    /// True when Windows says the session is locked. The input desktop is not used to decide: on Windows 10
+    /// and 11 the lock screen runs on the user's own desktop, so it reads as available while the PC is locked
+    /// (0.7.4 started the apps behind the lock screen because of it). When the state cannot be read the
+    /// session counts as unlocked.
     /// </summary>
-    private static bool SessionLocked() => WtsSessionLocked() && !InputDesktopAvailable();
+    private static bool SessionLocked() => WtsSessionFlags() == 0;
 
-    private static bool WtsSessionLocked()
+    /// <summary>Raw SessionFlags of the current session (0 locked, 1 unlocked), or null when unavailable.</summary>
+    private static int? WtsSessionFlags()
     {
         const int WTSSessionInfoEx = 25;
         try
         {
-            if (!WTSQuerySessionInformation(IntPtr.Zero, -1, WTSSessionInfoEx, out var buffer, out var bytes)) return false;
+            if (!WTSQuerySessionInformation(IntPtr.Zero, -1, WTSSessionInfoEx, out var buffer, out var bytes)) return null;
             try
             {
                 var data = new byte[Math.Max(0, Math.Min(bytes, 64))];
                 System.Runtime.InteropServices.Marshal.Copy(buffer, data, 0, data.Length);
-                return IsLockedSessionInfo(data);
+                return ReadSessionFlags(data);
             }
             finally { WTSFreeMemory(buffer); }
         }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return false; }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
     }
 
     /// <summary>
@@ -173,13 +209,11 @@ public static class StartupService
     /// union, which holds LARGE_INTEGER fields and so starts at offset 8, not 4: SessionId at 8, SessionState
     /// at 12 (WTSActive = 0 for a session in use), SessionFlags at 16 (WTS_SESSIONSTATE_LOCK = 0, UNLOCK = 1).
     /// </summary>
-    public static bool IsLockedSessionInfo(byte[] data)
-    {
-        const int WTS_SESSIONSTATE_LOCK = 0;
-        return data.Length >= 20 && BitConverter.ToInt32(data, 0) == 1 && BitConverter.ToInt32(data, 16) == WTS_SESSIONSTATE_LOCK;
-    }
+    public static int? ReadSessionFlags(byte[] data) => data.Length >= 20 && BitConverter.ToInt32(data, 0) == 1 ? BitConverter.ToInt32(data, 16) : null;
+    public static bool IsLockedSessionInfo(byte[] data) => ReadSessionFlags(data) == 0; // WTS_SESSIONSTATE_LOCK
 
-    // While the PC is locked the input desktop is Winlogon's secure desktop, which a user app cannot switch to.
+
+    // Only for the activity log: whether the input desktop can be used (false on Winlogon's secure desktop).
     private static bool InputDesktopAvailable()
     {
         const uint DESKTOP_SWITCHDESKTOP = 0x0100;
