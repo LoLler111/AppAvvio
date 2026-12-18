@@ -61,6 +61,19 @@ if (File.Exists(whoami))
     await StartupService.RunAsync([locked], CancellationToken.None, () => true, () => ++lockChecks <= 3);
     Check(lockChecks > 3 && lockStatuses.Contains("In attesa dello sblocco del PC") && locked.Status.StartsWith("Avviata"), "Con il PC bloccato dopo un riavvio le app aspettano lo sblocco");
 }
+// WTSINFOEXW as Windows returns it for a session in use (SessionState WTSActive = 0) and unlocked or locked.
+static byte[] SessionInfo(int flags)
+{
+    var data = new byte[24];
+    BitConverter.GetBytes(1).CopyTo(data, 0);     // Level
+    BitConverter.GetBytes(3).CopyTo(data, 8);     // SessionId
+    BitConverter.GetBytes(0).CopyTo(data, 12);    // SessionState: WTSActive
+    BitConverter.GetBytes(flags).CopyTo(data, 16); // SessionFlags
+    return data;
+}
+Check(!StartupService.IsLockedSessionInfo(SessionInfo(1)), "Un PC sbloccato e in uso non risulta bloccato (la sequenza non resta ferma)");
+Check(StartupService.IsLockedSessionInfo(SessionInfo(0)), "Un PC bloccato risulta bloccato");
+Check(!StartupService.IsLockedSessionInfo(SessionInfo(-1)) && !StartupService.IsLockedSessionInfo([]), "Uno stato sconosciuto non blocca la sequenza");
 var storageFolder = Path.Combine(Path.GetTempPath(), "AppAvvioUxTest-" + Guid.NewGuid().ToString("N"));
 var storagePath = Path.Combine(storageFolder, "settings.json");
 try
