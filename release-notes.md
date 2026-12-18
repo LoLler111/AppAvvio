@@ -1,2 +1,2 @@
 ## Correzioni
-- Arresto e riavvio del PC non vengono più bloccati: Windows non mostra più un’app senza nome che impedisce l’arresto e non serve cliccare su Arresta comunque. All’arresto AppAvvio fa un ultimo controllo veloce delle app che hanno riattivato da sole il proprio avvio, senza far aspettare Windows.
+- Le app che all’avvio si mettono solo nell’area di notifica (per esempio Google Drive) non aprono più la loro finestra quando le avvia AppAvvio all’accesso a Windows. AppAvvio parte appena si accede, prima che Windows abbia mostrato la barra delle applicazioni: ora aspetta che la barra sia pronta (al massimo 90 secondi) prima di aprire la prima app della sequenza.

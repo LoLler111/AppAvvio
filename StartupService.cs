@@ -68,8 +68,19 @@ public static class StartupService
             .Select(entry => entry.Name + " — " + entry.Description)
             .Distinct().ToList();
     }
-    public static async Task RunAsync(IEnumerable<LaunchItem> items, CancellationToken token)
+    /// <summary>
+    /// The logon task starts AppAvvio before Explorer has created the taskbar. An app opened then, such as
+    /// Google Drive, finds no notification area for its tray icon and shows its window instead: so the
+    /// apps are opened only once the taskbar exists (or after <see cref="TaskbarWaitLimit"/> anyway).
+    /// </summary>
+    public static readonly TimeSpan TaskbarWaitLimit = TimeSpan.FromSeconds(90);
+    // A short margin after the taskbar appears, while Explorer creates the notification area.
+    private static readonly TimeSpan TaskbarSettle = TimeSpan.FromSeconds(2);
+
+    public static async Task RunAsync(IEnumerable<LaunchItem> items, CancellationToken token, Func<bool>? taskbarReady = null)
     {
+        taskbarReady ??= TaskbarExists;
+        var taskbarChecked = false;
         var sequence = Stopwatch.StartNew();
         foreach (var item in items) item.LaunchOffset = null;
         foreach (var item in items.Where(x => x.Enabled))
@@ -92,6 +103,11 @@ public static class StartupService
                 // explorer.exe opens Store apps (shell:AppsFolder) and is always running, so it is not checked.
                 if (System.IO.Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase) && !System.IO.Path.GetFileName(path).Equals("explorer.exe", StringComparison.OrdinalIgnoreCase) && IsRunning(path))
                 { item.Status = "Già in esecuzione"; continue; }
+                if (!taskbarChecked)
+                {
+                    await WaitForTaskbarAsync(item, taskbarReady, token);
+                    taskbarChecked = true;
+                }
                 using var process = Process.Start(new ProcessStartInfo(path, item.Arguments)
                 { UseShellExecute = true, WorkingDirectory = string.IsNullOrWhiteSpace(item.WorkingDirectory) ? System.IO.Path.GetDirectoryName(path)! : Environment.ExpandEnvironmentVariables(item.WorkingDirectory) });
                 item.LaunchOffset = sequence.Elapsed.TotalSeconds;
@@ -101,6 +117,18 @@ public static class StartupService
             catch (Exception ex) { item.Status = "Errore: " + ex.Message; }
         }
     }
+    private static async Task WaitForTaskbarAsync(LaunchItem item, Func<bool> taskbarReady, CancellationToken token)
+    {
+        if (taskbarReady()) return;
+        var wait = Stopwatch.StartNew();
+        item.Status = "In attesa della barra delle applicazioni";
+        while (!taskbarReady() && wait.Elapsed < TaskbarWaitLimit) await Task.Delay(250, token);
+        if (wait.Elapsed < TaskbarWaitLimit) await Task.Delay(TaskbarSettle, token);
+    }
+    private static bool TaskbarExists() => FindWindow("Shell_TrayWnd", null) != IntPtr.Zero;
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string className, string? windowName);
+
     private static bool IsRunning(string path)
     {
         foreach (var process in Process.GetProcessesByName(System.IO.Path.GetFileNameWithoutExtension(path)))
