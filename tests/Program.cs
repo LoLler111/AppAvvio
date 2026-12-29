@@ -5,6 +5,26 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
+// The test program opened again as an app with a window: "exit" ends when its window is closed, "tray" hides it and stays.
+if (args.Length == 2 && args[0] == "--window-fixture")
+{
+    var fixture = new Thread(() =>
+    {
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        var window = new Window { Title = "AppAvvio fixture", Width = 400, Height = 300, ShowActivated = false };
+        window.Closing += (_, e) => { if (args[1] == "tray") { e.Cancel = true; window.Hide(); } else app.Shutdown(); };
+        var limit = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(40) }; // Never left behind.
+        limit.Tick += (_, _) => Environment.Exit(0);
+        limit.Start();
+        window.Show();
+        app.Run();
+    });
+    fixture.SetApartmentState(ApartmentState.STA);
+    fixture.Start();
+    fixture.Join();
+    return;
+}
+
 static void Check(bool condition, string message)
 {
     if (!condition) throw new Exception(message);
@@ -64,6 +84,62 @@ if (File.Exists(whoami))
     Check(lockLog.Count == 2 && lockLog[0].StartsWith("controllo prima delle app · sessione ") && lockLog[0].Contains(" · desktop ") && lockLog[0].Contains(" · barra ")
         && lockLog[1].StartsWith("attesa sblocco del PC") && lockLog[1].Contains("stato della sessione"), "Il registro annota cosa ha visto AppAvvio e quanto ha aspettato lo sblocco");
 }
+const uint visible = 0x10000000, resizable = 0x00040000, minimizeBox = 0x00020000, minimized = 0x20000000, toolWindow = 0x80;
+Check(LaunchedWindow.LooksLikeMainWindow(visible | resizable, 0, false, 1200, 800) && LaunchedWindow.LooksLikeMainWindow(visible | minimizeBox, 0, false, 400, 300), "La finestra principale di un’app viene riconosciuta");
+Check(!LaunchedWindow.LooksLikeMainWindow(visible, 0, false, 600, 400) && !LaunchedWindow.LooksLikeMainWindow(resizable, 0, false, 600, 400) && !LaunchedWindow.LooksLikeMainWindow(visible | resizable, 0, true, 600, 400)
+    && !LaunchedWindow.LooksLikeMainWindow(visible | resizable, toolWindow, false, 600, 400) && !LaunchedWindow.LooksLikeMainWindow(visible | resizable | minimized, 0, false, 600, 400) && !LaunchedWindow.LooksLikeMainWindow(visible | resizable, 0, false, 100, 40), "Schermate di caricamento, finestre nascoste, di dialogo o già ridotte non vengono toccate");
+Check(LaunchedWindow.AppFolder(@"C:\Users\Test\AppData\Local\Epic Games\Launcher\EpicGamesLauncher.exe") == @"C:\Users\Test\AppData\Local\Epic Games\Launcher"
+    && LaunchedWindow.AppFolder(Path.Combine(Environment.SystemDirectory, "cmd.exe")) == null && LaunchedWindow.AppFolder(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "app.exe")) == null, "Le cartelle condivise da più programmi non identificano un’app");
+Check(LaunchedWindow.IsInside(@"C:\App\bin\ui.exe", @"C:\App") && !LaunchedWindow.IsInside(@"C:\App2\ui.exe", @"C:\App") && !LaunchedWindow.IsInside(null, @"C:\App"), "Il confronto delle cartelle non confonde nomi simili");
+{
+    var self = Environment.ProcessPath!;
+    System.Diagnostics.Process Fixture(string mode) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(self) { ArgumentList = { "--window-fixture", mode }, UseShellExecute = false })!;
+    void End(System.Diagnostics.Process process) { try { process.Kill(); } catch (InvalidOperationException) { } process.Dispose(); }
+    async Task<(string Level, string Message, bool Alive)> Handle(string mode, WindowAction action)
+    {
+        var prepared = LaunchedWindow.Prepare();
+        var process = Fixture(mode);
+        using var observer = System.Diagnostics.Process.GetProcessById(process.Id);
+        try
+        {
+            var (level, message) = await prepared.ApplyAsync(process, self, action, CancellationToken.None, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(3));
+            return (level, message, !observer.HasExited);
+        }
+        finally { try { observer.Kill(); } catch (InvalidOperationException) { } }
+    }
+    var other = Fixture("exit");
+    try
+    {
+        for (var i = 0; i < 100 && other.MainWindowHandle == IntPtr.Zero; i++) { await Task.Delay(200); other.Refresh(); }
+        Check(other.MainWindowHandle != IntPtr.Zero, "La finestra di prova si apre");
+        await Task.Delay(500);
+        var tray = await Handle("tray", WindowAction.Close);
+        Check(tray is { Level: "OK", Alive: true }, "Chiudere la finestra lascia attiva un’app dell’area di notifica: " + tray.Message);
+        var exit = await Handle("exit", WindowAction.Close);
+        Check(exit is { Level: "ERR", Alive: false } && exit.Message.Contains("Riducila a icona"), "Un’app che termina con la X viene segnalata: " + exit.Message);
+        var minimize = await Handle("exit", WindowAction.Minimize);
+        Check(minimize is { Level: "OK", Alive: true }, "Ridurre a icona non chiude l’app: " + minimize.Message);
+        Check(!other.HasExited, "Le finestre già aperte dello stesso programma non vengono toccate");
+    }
+    finally { End(other); }
+
+    // Through the sequence, with a launcher that opens another program and ends.
+    var scriptFolder = Path.Combine(Path.GetTempPath(), "AppAvvioWindowTest-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(scriptFolder);
+    try
+    {
+        var script = Path.Combine(scriptFolder, "launcher.cmd");
+        File.WriteAllText(script, "@start \"\" \"" + self + "\" --window-fixture exit\r\n");
+        var outcome = new TaskCompletionSource<(string Level, string Message)>();
+        var launcher = new LaunchItem { Name = "Launcher", Path = script, AfterLaunch = WindowAction.Close };
+        using (var source = new CancellationTokenSource())
+            await StartupService.RunAsync([launcher], source.Token, () => true, () => false, windowLog: (level, message) => outcome.TrySetResult((level, message)));
+        Check(launcher.Status.StartsWith("Avviata") && !outcome.Task.IsCompleted, "La sequenza non aspetta la finestra dell’app");
+        var result = await outcome.Task.WaitAsync(TimeSpan.FromSeconds(90));
+        Check(result.Message.StartsWith("Launcher · chiudendo la finestra"), "La finestra viene trovata anche se il launcher passa a un altro programma: " + result.Message);
+    }
+    finally { Directory.Delete(scriptFolder, true); }
+}
 // WTSINFOEXW as Windows returns it for a session in use (SessionState WTSActive = 0) and unlocked or locked.
 static byte[] SessionInfo(int flags)
 {
@@ -83,11 +159,12 @@ var storageFolder = Path.Combine(Path.GetTempPath(), "AppAvvioUxTest-" + Guid.Ne
 var storagePath = Path.Combine(storageFolder, "settings.json");
 try
 {
-    var config = new Configuration { QuietStartup = false, Items = [new LaunchItem { Name = "Test", Path = first.Path, DelaySeconds = 30 }] };
+    var config = new Configuration { QuietStartup = false, Items = [new LaunchItem { Name = "Test", Path = first.Path, DelaySeconds = 30, AfterLaunch = WindowAction.Close }] };
     SettingsStore.Save(config, storagePath);
     config.Items[0].DelaySeconds = 60;
     SettingsStore.Save(config, storagePath);
     Check(SettingsStore.Load(storagePath).Items[0].DelaySeconds == 60 && !SettingsStore.Load(storagePath).QuietStartup, "Attesa e preferenza di avvio discreto persistono dopo la riapertura");
+    Check(SettingsStore.Load(storagePath).Items[0].AfterLaunch == WindowAction.Close && System.Text.Json.JsonSerializer.Deserialize<LaunchItem>("""{"Name":"A","Path":"B"}""")!.AfterLaunch == WindowAction.Keep, "La scelta per la finestra persiste e le app già salvate la lasciano aperta");
     Check(SettingsStore.Load(storagePath + ".bak").Items[0].DelaySeconds == 30, "Il salvataggio mantiene una copia della configurazione precedente");
     config.Items[0].DelaySeconds = -1;
     try { SettingsStore.Save(config, storagePath); throw new Exception("Attesa negativa salvata"); } catch (InvalidDataException) { }

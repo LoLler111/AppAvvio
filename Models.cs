@@ -15,6 +15,8 @@ public sealed class LaunchItem : INotifyPropertyChanged
     public string WorkingDirectory { get; set; } = "";
     public bool Enabled { get; set; } = true;
     public int DelaySeconds { get; set; }
+    /// <summary>What to do with the window the app shows when the sequence opens it.</summary>
+    public WindowAction AfterLaunch { get; set; }
     [System.Text.Json.Serialization.JsonIgnore]
     public string DelayLabel => DelaySeconds == 0 ? "Subito" : DelaySeconds % 60 == 0 ? $"Dopo {DelaySeconds / 60} min" : $"Dopo {DelaySeconds} s";
     [System.Text.Json.Serialization.JsonIgnore]

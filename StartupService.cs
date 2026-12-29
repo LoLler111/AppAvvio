@@ -83,7 +83,7 @@ public static class StartupService
     // A short margin after the wait, while Explorer finishes preparing the notification area.
     private static readonly TimeSpan DesktopSettle = TimeSpan.FromSeconds(2);
 
-    public static async Task RunAsync(IEnumerable<LaunchItem> items, CancellationToken token, Func<bool>? taskbarReady = null, Func<bool>? sessionLocked = null, Action<string>? log = null)
+    public static async Task RunAsync(IEnumerable<LaunchItem> items, CancellationToken token, Func<bool>? taskbarReady = null, Func<bool>? sessionLocked = null, Action<string>? log = null, Action<string, string>? windowLog = null)
     {
         taskbarReady ??= TaskbarExists;
         sessionLocked ??= SessionLocked;
@@ -115,14 +115,30 @@ public static class StartupService
                     await WaitForDesktopAsync(item, taskbarReady, sessionLocked, log, token);
                     taskbarChecked = true;
                 }
-                using var process = Process.Start(new ProcessStartInfo(path, item.Arguments)
+                var window = item.AfterLaunch == WindowAction.Keep ? null : LaunchedWindow.Prepare();
+                var process = Process.Start(new ProcessStartInfo(path, item.Arguments)
                 { UseShellExecute = true, WorkingDirectory = string.IsNullOrWhiteSpace(item.WorkingDirectory) ? System.IO.Path.GetDirectoryName(path)! : Environment.ExpandEnvironmentVariables(item.WorkingDirectory) });
+                // The window is handled in the background, so the next apps do not wait for it.
+                if (window == null) process?.Dispose();
+                else _ = HandleWindowAsync(window, process, item, path, token, windowLog);
                 item.LaunchOffset = sequence.Elapsed.TotalSeconds;
                 item.Status = $"Avviata · {item.LaunchOffset:0.0} s";
             }
             catch (OperationCanceledException) { item.Status = "Annullato"; throw; }
             catch (Exception ex) { item.Status = "Errore: " + ex.Message; }
         }
+    }
+    private static async Task HandleWindowAsync(LaunchedWindow window, Process? process, LaunchItem item, string path, CancellationToken token, Action<string, string>? log)
+    {
+        // Linked, because the caller disposes its own source when the sequence ends, before this does.
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token);
+        try
+        {
+            var (level, message) = await window.ApplyAsync(process, path, item.AfterLaunch, linked.Token);
+            log?.Invoke(level, item.Name + " · " + message);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { log?.Invoke("ERR", item.Name + " · finestra non gestita: " + ex.Message); }
     }
     private static async Task WaitForDesktopAsync(LaunchItem item, Func<bool> taskbarReady, Func<bool> sessionLocked, Action<string>? log, CancellationToken token)
     {

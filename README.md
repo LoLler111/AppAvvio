@@ -16,6 +16,8 @@ Alcune app, come Discord, si riaggiungono all’avvio di Windows quando è attiv
 
 La pagina **Sequenza** mostra in alto quante app partono con Windows, quante sono nella sequenza, quante sono state disattivate e le correzioni degli ultimi 7 giorni; sotto, la linea temporale dell’ultima sequenza indica quando è stata aperta ogni app e la colonna **Esito** il risultato.
 
+Se un’app apre sempre la sua finestra e non ha un’opzione per partire nell’area di notifica (per esempio il nuovo Epic Games Launcher), in **Modifica** scegli cosa fare della finestra dopo l’avvio: **Chiudila** equivale a premere la X, adatta alle app che restano vicino all’orologio; **Riducila a icona** la lascia nella barra delle applicazioni. AppAvvio aspetta la finestra per al massimo un minuto, agisce una sola volta su ogni finestra comparsa dopo l’avvio e non termina mai i programmi; l’esito è nel **Monitor regole**. Non è disponibile per le app Store e non agisce su app già in esecuzione o aperte come amministratore.
+
 Le modifiche vengono salvate automaticamente. L’interruttore di una riga mette in pausa quell’app. Percorso, opzioni di avvio e cartella di lavoro si trovano in **Modifica → Dettagli avanzati**.
 
 ## Avvio di Windows

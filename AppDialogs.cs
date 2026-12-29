@@ -50,6 +50,21 @@ public sealed class AppEditor : Window
         var seconds = Field(customPanel, "Attesa in secondi (da 0 a 86400)", item.DelaySeconds.ToString());
         ShowCustom();
         panel.Children.Add(new TextBlock { Text = "L’attesa parte dopo l’avvio dell’app precedente. Per la prima app, parte all’inizio della sequenza.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,10,0,0), Foreground = (System.Windows.Media.Brush)FindResource("Muted") });
+        var windowAction = item.AfterLaunch;
+        // Store apps are opened through Explorer, so their window cannot be told apart.
+        if (!System.IO.Path.GetFileName(item.Path).Equals("explorer.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            panel.Children.Add(new TextBlock { Text = "E LA SUA FINESTRA?", Style = (Style)FindResource("Caption"), Margin = new Thickness(0,18,0,6) });
+            var windowChips = new WrapPanel(); panel.Children.Add(windowChips);
+            System.Windows.Automation.AutomationProperties.SetName(windowChips, "Finestra dopo l’avvio");
+            foreach (var (label, action) in new[] { ("Lasciala aperta", WindowAction.Keep), ("Chiudila", WindowAction.Close), ("Riducila a icona", WindowAction.Minimize) })
+            {
+                var chip = new RadioButton { Content = label, GroupName = "Window", Style = (Style)FindResource("Chip"), IsChecked = action == windowAction };
+                chip.Checked += (_, _) => windowAction = action;
+                windowChips.Children.Add(chip);
+            }
+            panel.Children.Add(new TextBlock { Text = "Per le app che si aprono sempre con la finestra. “Chiudila” equivale a premere la X: usala se l’app resta vicino all’orologio, altrimenti scegli “Riducila a icona”.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,10,0,0), Foreground = (System.Windows.Media.Brush)FindResource("Muted") });
+        }
         if (item.Health != "Configurazione OK") panel.Children.Add(new TextBlock { Text = "Da controllare: " + item.Health, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,16,0,0), Foreground = (Brush)FindResource("Coral") });
         var advanced = new StackPanel();
         panel.Children.Add(new Expander { Header = "Dettagli avanzati", Content = advanced, Margin = new Thickness(0,20,0,0) });
@@ -66,7 +81,7 @@ public sealed class AppEditor : Window
             var value = choices[selectedChoice];
             if (value < 0 && !int.TryParse(seconds.Text, out value) || value < 0 || value > 86400) { error.Text = "Inserisci un’attesa da 0 a 86400 secondi."; return; }
             if (string.IsNullOrWhiteSpace(name.Text) || string.IsNullOrWhiteSpace(path.Text)) { error.Text = "Inserisci il nome e scegli il file dell’app."; return; }
-            var edited = new LaunchItem { Name = name.Text.Trim(), Path = path.Text.Trim(), DelaySeconds = value, Arguments = arguments.Text, WorkingDirectory = directory.Text.Trim(), Enabled = item.Enabled, OriginalStartup = item.OriginalStartup };
+            var edited = new LaunchItem { Name = name.Text.Trim(), Path = path.Text.Trim(), DelaySeconds = value, Arguments = arguments.Text, WorkingDirectory = directory.Text.Trim(), Enabled = item.Enabled, OriginalStartup = item.OriginalStartup, AfterLaunch = windowAction };
             if (save(edited)) DialogResult = true;
             else error.Text = "Non riesco a salvare. Le modifiche precedenti sono state conservate. Riprova o annulla.";
         };
