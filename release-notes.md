@@ -1,5 +1,4 @@
-## Correzioni
-- Dopo un riavvio con il PC ancora sulla schermata di blocco, la 0.7.4 apriva le app senza aspettare lo sblocco. Ora la sequenza aspetta davvero che tu sblocchi il PC e riparte appena Windows segnala lo sblocco.
-
 ## Novità
-- A ogni accesso il registro attività annota cosa ha visto AppAvvio prima di aprire le app (PC bloccato o sbloccato, barra delle applicazioni presente o no) e quanto ha aspettato. Se l’avvio non si comporta come previsto, il registro aiuta a capire perché.
+- Alcune app, come il nuovo Epic Games Launcher, aprono sempre la loro finestra all’accesso. Ora puoi decidere cosa farne, app per app: in **Modifica**, alla voce “E la sua finestra?”, scegli **Chiudila** (come premere la X, per le app che restano vicino all’orologio) o **Riducila a icona**. Se non scegli nulla, tutto resta come prima.
+- L’esito compare nel **Monitor regole**: se un’app si chiude del tutto insieme alla finestra, AppAvvio te lo segnala.
+- La scelta vale anche con **Avvia adesso**, ma non per le app del Microsoft Store né per quelle già aperte.
